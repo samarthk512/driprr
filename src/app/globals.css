@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+/*
+ * The clothes are the colour. Everything else is studio grey and ink, plus one accent:
+ * tailor's chalk blue, kept for things that still need the user's attention.
+ */
+:root {
+  color-scheme: light dark;
+  --page: #f8f9f9;
+  --raised: #ffffff;
+  --ground: #e8eaeb;
+  --ground-ink: #4a5154;
+  --ink: #16191b;
+  --muted: #596064;
+  --line: #d8dcde;
+  --control: #868e92;
+  --chalk: #2450b5;
+  --chalk-wash: #e4ebf9;
+  --alarm: #a4271b;
+  --alarm-wash: #f9e8e5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #131516;
+    --raised: #1c1f21;
+    /* Mid grey, not near-black: most of a menswear wardrobe is dark and has to stand out from it. */
+    --ground: #a3a9ac;
+    --ground-ink: #22272a;
+    --ink: #eef0f0;
+    --muted: #a2a9ad;
+    --line: #303538;
+    --control: #767e82;
+    --chalk: #9ebcff;
+    --chalk-wash: #1c2740;
+    --alarm: #ff9d8f;
+    --alarm-wash: #3a1d19;
+  }
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-raised: var(--raised);
+  --color-ground: var(--ground);
+  --color-ground-ink: var(--ground-ink);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-chalk: var(--chalk);
+  --color-chalk-wash: var(--chalk-wash);
+  --color-alarm: var(--alarm);
+  --color-alarm-wash: var(--alarm-wash);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-wide), var(--font-body), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    color: var(--ink);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--chalk);
+    outline-offset: 2px;
+  }
+  /* The dialog itself takes focus only when nothing inside can. */
+  dialog:focus-visible {
+    outline: none;
+  }
+  ::selection {
+    background: var(--chalk-wash);
+  }
+}
+
+/* Wide, like a woven label. The width axis is what tells headings from text. */
+@utility type-wide {
+  font-family: var(--font-display);
+  font-stretch: 118%;
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sheet-up {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  dialog[open] {
+    animation: sheet-up 180ms ease-out;
+  }
+  dialog[open]::backdrop {
+    animation: fade-in 180ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

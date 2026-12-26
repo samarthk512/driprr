@@ -1,0 +1,88 @@
+# Shared contracts: first vertical slice
+
+Sign in, add photos, AI tags them, review, browse the wardrobe. `AGENTS.md` is the product brief.
+Types and vocabulary live in `src/lib/domain/`; this file covers what types cannot say.
+
+## Decisions
+
+- Next.js 16 App Router, TypeScript strict, Tailwind 4, Supabase (EU), Gemini free tier, menswear only.
+- Read `node_modules/next/dist/docs/` before using a Next API. Version 16 differs from older ones
+  (for example `proxy.ts` instead of `middleware.ts`, async `params` and `cookies()`).
+- There is no manual tagging step. AI always tags. The user can correct results, and a failed photo is retried.
+- One garment per photo, many photos per upload.
+- The image kept as the original is resized to at most 1600 px and has no EXIF data.
+- UK English in the interface.
+
+## Database (`public`)
+
+`profiles`: `id uuid pk -> auth.users on delete cascade`, `display_name text`, `ai_consent_at timestamptz null`,
+`created_at`, `updated_at`. Created by a trigger when a user is created.
+
+`wardrobe_items`: exactly `GarmentRow` in `src/lib/domain/garment.ts`.
+`unique (user_id, client_upload_id)` makes upload retries safe. Array columns are `text[] not null default '{}'`.
+Defaults: `availability 'available'`, `processing_status 'uploaded'`.
+
+`invited_emails`: `email text pk` (lowercase). No client access. Creating an auth user whose email is not listed
+is refused by a database trigger, so sign-up fails closed.
+
+`ai_usage`: `user_id`, `day date`, `count int`, pk `(user_id, day)`. Users may read their own rows only.
+
+`rpc consume_ai_quota(p_limit int) returns boolean`: security definer, uses `auth.uid()`, increments atomically,
+returns false once today's count has reached the limit. The function caps `p_limit` at 200.
+
+`rpc claim_garment_for_tagging(p_id uuid) returns setof wardrobe_items`: security invoker. Atomically moves the caller's
+row to `processing`, sets `processing_started_at`, clears `processing_error`. Returns no row if it is already
+`processing` and that started under 2 minutes ago.
+
+Row level security is on for every table. Users can select, insert, update and delete only their own items, and cannot
+change `user_id`. They can select their own profile and update only `display_name` and `ai_consent_at`.
+
+## Storage
+
+Private bucket `wardrobe`, 5 MB limit, `image/jpeg`, `image/webp`, `image/png`.
+Paths: `{user_id}/{item_id}/original.jpg` and `{user_id}/{item_id}/cutout.webp`.
+Policies allow access only when the first folder is the caller's id.
+
+## HTTP API
+
+All routes need a session and use the user's own Supabase client, never a service key. Errors use `ApiError`.
+
+| Route | Body | Result |
+|---|---|---|
+| `GET /api/garments` | none | `{ garments: Garment[] }`, newest first |
+| `POST /api/garments` | multipart: `file`, `client_upload_id` (uuid) | 201 `{ garment }`; 200 with the existing one on a repeat |
+| `GET /api/garments/[id]` | none | `{ garment }` |
+| `PATCH /api/garments/[id]` | `GarmentPatch` | `{ garment }` |
+| `DELETE /api/garments/[id]` | none | 204, row and both images gone |
+| `PUT /api/garments/[id]/cutout` | multipart: `file` (webp or png with alpha) | `{ garment }` |
+| `POST /api/garments/[id]/tag` | none | `{ garment }` once tagging ends; status `needs_review` |
+| `POST /api/consent` | none | 204, sets `ai_consent_at` |
+
+Status codes: 401 `unauthenticated`; 404 `not_found` (also for another user's item); 400 `invalid_input`;
+415 `unsupported_image`; 413 `too_large`; 403 `consent_required`; 409 `already_processing`;
+429 `quota_exceeded` (our daily limit) or `rate_limited` (Gemini's, with `retry_after_seconds`); 503 `ai_unavailable`; 500 `internal`.
+
+`POST /api/garments` and `/tag` both need consent. The server re-encodes uploads with sharp (rotate, max 1600 px, JPEG,
+metadata dropped) and never trusts the declared type.
+
+Tagging rules:
+- A field in `user_confirmed_fields` is never changed by tagging.
+- AI values fill the effective columns; the raw answer goes in `ai_result`.
+- `material` stays null unless it is visually clear. Brand is never guessed.
+- `is_garment: false` ends as `failed` with a plain `processing_error`.
+- `rate_limited` returns the row to `uploaded`, so the client can try again later. Other AI errors set `failed`.
+
+## Shared modules
+
+- `src/lib/supabase/server.ts`: `createClient()`; `src/lib/supabase/client.ts`: `createClient()` for the browser.
+- `src/lib/garments/service.ts` and `src/app/api/**`: server logic.
+- `src/lib/vision/`: `VisionProvider { tagGarment(image: Uint8Array, mime: string): Promise<AiResult> }`, plus the Gemini
+  and mock adapters. Typed errors: `VisionRateLimited(retryAfterSeconds)`, `VisionUnavailable`, `VisionBadResponse`.
+  `getVisionProvider()` reads env. The mock runs only with `VISION_PROVIDER=mock` and names its model `mock`.
+- `src/lib/images/prepare.ts` (browser): `prepareImage(file: File): Promise<Blob>`, JPEG at most 1600 px.
+- `src/lib/images/cutout.ts` (browser): `createCutout(image: Blob): Promise<Blob | null>`, WebP with alpha, null if unsure.
+
+## Environment
+
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`
+(default `gemini-flash-lite-latest`), `VISION_PROVIDER` (`gemini` or `mock`), `AI_DAILY_LIMIT` (default 50).
