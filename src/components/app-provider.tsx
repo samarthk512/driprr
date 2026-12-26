@@ -6,11 +6,12 @@ import { createCutout } from "@/lib/images/cutout";
 import { prepareImage } from "@/lib/images/prepare";
 import { createClient } from "@/lib/supabase/client";
 import { api } from "@/lib/ui/api";
+import { createCutoutAttempts } from "@/lib/ui/cutout-attempts";
 import { Failure, toFailure } from "@/lib/ui/failures";
 import { NO_FILTERS, type WardrobeFilters } from "@/lib/ui/filter";
 import { isWaitingForTags, replaceAll, upsert } from "@/lib/ui/garment-list";
 import { newId } from "@/lib/ui/new-id";
-import { createStore } from "@/lib/ui/store";
+import { createStore, type Store } from "@/lib/ui/store";
 import { createUploadEngine } from "@/lib/ui/upload-engine";
 
 interface WardrobeState {
@@ -61,6 +62,7 @@ function createApp() {
       if (!response.ok) throw new Error("photo unavailable");
       return response.blob();
     },
+    cutoutAttempts: createCutoutAttempts(() => window.localStorage),
     previewUrl: (photo) => URL.createObjectURL(photo),
     releasePreview: (url) => URL.revokeObjectURL(url),
     newId,
@@ -81,6 +83,7 @@ function createApp() {
       wardrobe.set({ status: "ready", garments: replaceAll(wardrobe.get().garments, garments, loadedAt), error: null });
       const waiting = garments.filter(isWaitingForTags);
       if (waiting.length > 0) engine.pickUp(waiting);
+      void engine.fillCutouts(garments);
     } catch (error) {
       if (toFailure(error).code === "unauthenticated" && !engine.hasUnsavedPhotos()) return goToSignIn();
       // A failed background refresh is not worth replacing a working page for.
@@ -157,8 +160,10 @@ function createApp() {
 
 type App = ReturnType<typeof createApp>;
 
+/** A full page load on purpose: it clears one person's clothes from memory before the next signs in. */
 function goToSignIn() {
   const here = window.location.pathname + window.location.search;
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign(`/sign-in?next=${encodeURIComponent(here)}`);
 }
 
@@ -197,8 +202,8 @@ export function useApp(): App {
   return app;
 }
 
-function useStore<T>(store: { get: () => T; subscribe: (listener: () => void) => () => void }): T {
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+function useStore<T>(store: Store<T>): T {
+  return useSyncExternalStore(store.subscribe, store.get, store.getInitial);
 }
 
 export const useWardrobe = () => useStore(useApp().wardrobe);
@@ -208,11 +213,11 @@ export const useToast = () => useStore(useApp().toast);
 
 export function useQueue() {
   const { engine } = useApp();
-  return useSyncExternalStore(engine.subscribe, engine.getState, engine.getState);
+  return useSyncExternalStore(engine.subscribe, engine.getState, engine.getInitialState);
 }
 
 export function useGarment(id: string): Garment | undefined {
   const { wardrobe } = useApp();
   const find = useCallback(() => wardrobe.get().garments.find((garment) => garment.id === id), [wardrobe, id]);
-  return useSyncExternalStore(wardrobe.subscribe, find, find);
+  return useSyncExternalStore(wardrobe.subscribe, find, () => undefined);
 }

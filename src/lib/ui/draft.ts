@@ -60,14 +60,16 @@ export function missingRequired(draft: Draft): ("name" | "category")[] {
 
 const isEmpty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0);
 
-/** A field the AI left empty or was unsure about, that the user has not dealt with yet. */
+/** Blank is a normal, honest answer here: a photo rarely shows the fabric, and shoes have no fit. */
+const MAY_BE_BLANK: readonly AttributeField[] = ["material", "fit", "style_tags", "secondary_colours"];
+
+/** A field the AI was unsure about, or left empty when the wardrobe needs it, that the user has not dealt with yet. */
 export function needsCheck(garment: Garment, draft: Draft, field: AttributeField): boolean {
   if (garment.user_confirmed_fields.includes(field)) return false;
   if (!same(garment[field], normalised(draft)[field])) return false;
   const confidence = garment.ai_result?.confidence[field];
   if (isEmpty(garment[field])) {
-    // "No other colours" is a real answer when the AI was sure of it. A blank fabric or fit never is.
-    return !(Array.isArray(garment[field]) && confidence !== undefined && confidence >= LOW_CONFIDENCE);
+    return !MAY_BE_BLANK.includes(field) && !(field === "warmth" && garment.category === "accessory");
   }
   return confidence === undefined || confidence < LOW_CONFIDENCE;
 }

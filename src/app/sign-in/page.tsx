@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default function SignInPage() {
   return (
     <main className="grid min-h-dvh grid-rows-[minmax(11rem,1fr)_auto] lg:grid-cols-2 lg:grid-rows-1">
-      <div className="flex flex-col overflow-hidden bg-ground text-ground-ink">
+      <div className="flex flex-col overflow-hidden bg-ground text-ground-ink dark:bg-raised dark:text-control">
         <HangerRail className="mt-[14vh] lg:mt-[26vh]" />
       </div>
       <div className="flex flex-col justify-center px-6 pt-8 pb-10 sm:px-12 lg:px-20">

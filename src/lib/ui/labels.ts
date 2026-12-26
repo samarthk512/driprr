@@ -1,5 +1,5 @@
 import type { AttributeField, Garment } from "@/lib/domain/garment";
-import type { Category } from "@/lib/domain/taxonomy";
+import type { Availability, Category } from "@/lib/domain/taxonomy";
 
 /** "smart casual" reads "Smart casual"; the vocabulary itself stays lowercase. */
 export function sentenceCase(value: string): string {
@@ -27,6 +27,12 @@ export const CATEGORY_PLURALS: Record<Category, string> = {
   outerwear: "Outerwear",
   footwear: "Footwear",
   accessory: "Accessories",
+};
+
+export const AVAILABILITY_LABELS: Record<Availability, string> = {
+  available: "Available",
+  laundry: "In the laundry",
+  archived: "Archived",
 };
 
 export const NOT_KNOWN = "Not known";

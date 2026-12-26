@@ -10,7 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit",
     "test:db": "vitest run --project db",
-    "test:e2e": "playwright test",
+    "test:e2e": "next build && playwright test",
     "postinstall": "node scripts/copy-ort.mjs"
   },
   "dependencies": {

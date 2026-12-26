@@ -123,8 +123,8 @@ export function measureMask(raw: Float32Array, mask: Float32Array, { width }: Si
 }
 
 /**
- * Limits set by looking at the masks of 372 real garment photos. Good masks were almost all under 0.15 and 4.5;
- * above these limits most had lost a sleeve or kept part of the background.
+ * Limits set by looking at the masks of 372 real garment photos. They refuse 16 of those, most of which had
+ * lost part of the garment or kept part of the background. A clean mask that misses a sleeve still passes.
  */
 export function isTrustworthy({ peak, coverage, uncertainty, edgeWidth }: MaskQuality): boolean {
   return peak >= 0.5 && coverage >= 0.03 && coverage <= 0.92 && uncertainty <= 0.2 && edgeWidth <= 5.4;

@@ -25,7 +25,7 @@ export function HangerRail({ className = "" }: { className?: string }) {
         <g
           key={x}
           transform={`translate(${x} 11)`}
-          className={chalked ? "stroke-[#2450b5]" : "stroke-current"}
+          className={chalked ? "stroke-chalk" : "stroke-current"}
           strokeWidth={chalked ? 3 : 2}
         >
           <path d="M0 34v-7c0-6 10-7 10-17a10 10 0 0 0-20 0" />

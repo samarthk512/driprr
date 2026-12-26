@@ -69,8 +69,8 @@ function Wardrobe({ garments }: { garments: readonly Garment[] }) {
             value={filters.query}
             onChange={(event) => app.setFilters({ query: event.target.value })}
             aria-label="Search your clothes"
-            placeholder="Search name, colour or style"
-            className="h-12 w-full rounded-md border border-control/70 bg-raised pr-11 pl-11 text-base placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            placeholder="Search your clothes"
+            className="h-12 w-full rounded-md border border-control bg-raised pr-11 pl-11 text-base placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
           {filters.query && (
             <IconButton label="Clear search" onClick={() => app.setFilters({ query: "" })} className="absolute top-0.5 right-0.5">

@@ -29,7 +29,7 @@ export const FAILURE_COPY: Record<FailureCode, string> = {
   too_large: "This photo is too large. Take a smaller one and try again.",
   consent_required: "Agree to how photos are used before adding any.",
   already_processing: "This photo is already being tagged. Give it a minute.",
-  quota_exceeded: "You have reached today's tagging limit. Try again tomorrow.",
+  quota_exceeded: "You have reached today’s tagging limit. Try again tomorrow.",
   rate_limited: "The tagging service is busy. Try again in a minute.",
   ai_unavailable: "The tagging service is not responding. Try again in a few minutes.",
   internal: "Something went wrong at our end. Try again.",

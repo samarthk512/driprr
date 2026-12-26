@@ -6,6 +6,7 @@ const LOOKS = {
   primary: "bg-ink text-page hover:opacity-90 px-5",
   secondary: "border border-control bg-transparent text-ink hover:border-ink px-5",
   quiet: "text-ink hover:bg-line/50 px-3",
+  quietDanger: "text-alarm hover:bg-alarm-wash px-3",
   danger: "bg-alarm text-page hover:opacity-90 px-5",
 } as const;
 

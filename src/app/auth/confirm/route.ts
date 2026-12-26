@@ -8,6 +8,8 @@ const EMAIL_TYPES: readonly EmailOtpType[] = ["signup", "invite", "magiclink", "
 /** Email links that carry a token_hash. Unlike the PKCE code, these work in any browser. */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  // A project still using Supabase's default email template sends a PKCE code here instead.
+  if (params.has("code")) return redirectTo(`/auth/callback${request.nextUrl.search}`);
   const tokenHash = params.get("token_hash");
   const type = EMAIL_TYPES.find((known) => known === params.get("type"));
   if (!tokenHash || !type) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { formatWait, summarise, type QueueState } from "@/lib/ui/queue";
 import { countOf } from "@/lib/ui/labels";
 import { useApp, useQueue, useWardrobe } from "./app-provider";
@@ -9,25 +9,22 @@ import { Button } from "./button";
 import { AlertIcon, ChevronRightIcon, Spinner } from "./icons";
 import { Notice } from "./notice";
 
+const everyHalfSecond = (tick: () => void) => {
+  const timer = setInterval(tick, 500);
+  return () => clearInterval(timer);
+};
+const never = () => () => {};
+const currentSecond = () => Math.ceil(Date.now() / 1000);
+
 /** Counts down once a second, only while something is waiting. */
 export function useSecondsUntil(time: number | null): number {
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    if (time === null) return;
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const timer = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [time]);
-  return time === null || now === 0 ? 0 : Math.max(0, Math.ceil((time - now) / 1000));
+  const now = useSyncExternalStore(time === null ? never : everyHalfSecond, currentSecond, () => 0);
+  return time === null ? 0 : Math.max(0, Math.ceil(time / 1000) - now);
 }
 
 export function ProgressBar({ state }: { state: QueueState }) {
-  const { total, done, failed } = summarise(state);
-  const percent = total === 0 ? 0 : Math.round(((done + failed) / total) * 100);
+  const { total, done } = summarise(state);
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div className="h-1 overflow-hidden rounded-full bg-control/30">
       <div className="h-full rounded-full bg-chalk transition-[width] duration-500" style={{ width: `${percent}%` }} />
@@ -52,7 +49,8 @@ export function QueueStrip() {
         <span className="flex items-center gap-2.5">
           <Spinner className="size-3.5" />
           <span className="flex-1 font-semibold">
-            {done + failed} of {countOf(total, "photo")} done
+            {done} of {countOf(total, "photo")} done
+            {failed > 0 && `, ${failed} did not go through`}
           </span>
           <ChevronRightIcon />
         </span>

@@ -28,6 +28,7 @@ function setup(change: Partial<EngineDeps> = {}) {
     cutOut: vi.fn(async (): Promise<Blob | null> => ({}) as Blob),
     putCutout: vi.fn(async (id: string) => testGarment({ id, cutout_url: "cutout" })),
     loadPhoto: vi.fn(async () => ({}) as Blob),
+    cutoutAttempts: { worthTrying: vi.fn((id: string) => id !== "hopeless"), record: vi.fn() },
     previewUrl: vi.fn(() => "blob:preview"),
     releasePreview: vi.fn(),
     newId: () => `k${++ids}`,
@@ -196,7 +197,7 @@ describe("limits", () => {
 });
 
 describe("work left from before", () => {
-  it("tags what was uploaded, makes its cutout, and never queues it twice", async () => {
+  it("tags what was uploaded, and never queues it twice", async () => {
     const { engine, deps, stages } = setup();
     const left = testGarment({ id: "g9", client_upload_id: "c9", processing_status: "uploaded" });
     engine.pickUp([left]);
@@ -204,7 +205,31 @@ describe("work left from before", () => {
     await settle();
     expect(stages()).toEqual(["done"]);
     expect(deps.upload).not.toHaveBeenCalled();
-    expect(deps.putCutout).toHaveBeenCalledTimes(1);
+    expect(deps.tag).toHaveBeenCalledTimes(1);
+  });
+
+  it("makes cutouts that are missing, except where it is hopeless or already under way", async () => {
+    const { engine, deps } = setup({ upload: () => new Promise(() => {}) });
+    engine.add([file("a")]);
+    await settle();
+    vi.mocked(deps.cutOut).mockClear();
+    void engine.fillCutouts([
+      testGarment({ id: "lost", client_upload_id: "x" }),
+      testGarment({ id: "has one", client_upload_id: "y", cutout_url: "cutout" }),
+      testGarment({ id: "hopeless", client_upload_id: "z" }),
+      testGarment({ id: "uploading here", client_upload_id: "k1" }),
+    ]);
+    await settle();
+    expect(vi.mocked(deps.putCutout).mock.calls.map(([id]) => id)).toEqual(["lost"]);
+    expect(deps.cutOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("remembers when a photo gives no good cutout", async () => {
+    const { engine, deps } = setup({ cutOut: vi.fn(async () => null) });
+    void engine.fillCutouts([testGarment({ id: "g5" })]);
+    await settle();
+    expect(deps.cutoutAttempts.record).toHaveBeenCalledWith("g5");
+    expect(deps.putCutout).not.toHaveBeenCalled();
   });
 
   it("does not pick up a photo this tab is still uploading", async () => {

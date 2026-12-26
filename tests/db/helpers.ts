@@ -3,22 +3,22 @@ import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /** Settings of the running local stack, read at test time so that no key is ever stored in the repo. */
-function readStack(): { url: string; publishableKey: string; secretKey: string } {
+function readStack(): { url: string; publishableKey: string; secretKey: string; mailUrl: string } {
   const output = execFileSync("npx", ["supabase", "status", "-o", "json"], {
     encoding: "utf8",
     env: { ...process.env, SUPABASE_INTERNAL_IMAGE_REGISTRY: "docker.io" },
     stdio: ["ignore", "pipe", "ignore"],
   });
   const status = JSON.parse(output.slice(output.indexOf("{"))) as Record<string, string>;
-  const { API_URL: url, PUBLISHABLE_KEY: publishableKey, SECRET_KEY: secretKey } = status;
+  const { API_URL: url, PUBLISHABLE_KEY: publishableKey, SECRET_KEY: secretKey, MAILPIT_URL: mailUrl } = status;
   // These tests create and delete users, so they must never reach a hosted project.
   if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
     throw new Error("Database tests only run against the local stack. Start it with `npx supabase start`.");
   }
-  return { url, publishableKey, secretKey };
+  return { url, publishableKey, secretKey, mailUrl };
 }
 
-const stack = readStack();
+export const stack = readStack();
 const PASSWORD = `test-${randomUUID()}`;
 
 function client(key: string): SupabaseClient {
@@ -68,6 +68,14 @@ export async function createUser(metadata: Record<string, unknown> = {}): Promis
   const signedIn = await db.auth.signInWithPassword({ email, password: PASSWORD });
   if (signedIn.error) throw signedIn.error;
   return { id, email, db };
+}
+
+/** Has cleanUp() remove a user who signed up through the app itself. */
+export async function trackByEmail(email: string) {
+  const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  if (error) throw error;
+  const user = data.users.find((candidate) => candidate.email === email);
+  if (user) createdUserIds.add(user.id);
 }
 
 /** Removes every user, invitation and file this test file made. */

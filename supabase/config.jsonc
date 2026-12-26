@@ -282,6 +282,17 @@
       //   "sender_name": "Admin"
       // },
 
+      // Links carry a token_hash, so they work in any browser, not only the one that asked for them.
+      "template": {
+        "magic_link": {
+          "subject": "Your sign-in link",
+          "content_path": "./supabase/templates/sign_in.html"
+        },
+        "confirmation": {
+          "subject": "Your sign-in link",
+          "content_path": "./supabase/templates/sign_in.html"
+        }
+      },
       // Uncomment to customize email template
       // "template": {
       //   "invite": {

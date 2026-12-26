@@ -13,6 +13,7 @@ export interface EngineDeps {
   putCutout(id: string, cutout: Blob): Promise<Garment>;
   /** Downloads a photo that was uploaded in an earlier visit, so its cutout can still be made. */
   loadPhoto(garment: Garment): Promise<Blob>;
+  cutoutAttempts: { worthTrying(garmentId: string): boolean; record(garmentId: string): void };
   previewUrl(photo: Blob): string;
   releasePreview(url: string): void;
   newId(): string;
@@ -24,6 +25,7 @@ const DEFAULT_WAIT_S = 30;
 /** How often to look at a photo that another tab is already tagging. */
 const POLL_MS = 5_000;
 const MAX_POLLS = 30;
+const MAX_CUTOUTS_PER_VISIT = 12;
 
 const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -34,6 +36,7 @@ export function createUploadEngine(deps: EngineDeps) {
   const files = new Map<string, File>();
   const photos = new Map<string, Blob>();
   const cutouts = new Map<string, Promise<Blob | null>>();
+  let fillingCutouts = false;
   let wakeUp: ReturnType<typeof setTimeout> | undefined;
 
   const find = (key: string) => store.get().items.find((item) => item.key === key);
@@ -88,6 +91,7 @@ export function createUploadEngine(deps: EngineDeps) {
     try {
       const cutout = await cutouts.get(key);
       if (cutout) deps.onGarment(await deps.putCutout(garmentId, cutout));
+      else deps.cutoutAttempts.record(garmentId);
     } catch {
       // Deliberately quiet: the garment is complete without a cutout.
     } finally {
@@ -158,18 +162,6 @@ export function createUploadEngine(deps: EngineDeps) {
     if (!item) cutouts.delete(key);
   }
 
-  /** One at a time, so a phone does not hold every photo in memory at once. */
-  async function lateCutouts(garments: readonly Garment[]) {
-    for (const garment of garments) {
-      try {
-        const cutout = await deps.cutOut(await deps.loadPhoto(garment));
-        if (cutout) deps.onGarment(await deps.putCutout(garment.id, cutout));
-      } catch {
-        // Quiet for the same reason as above.
-      }
-    }
-  }
-
   function remove(keys: readonly string[]) {
     keys.forEach(forget);
     send({ type: "removed", keys });
@@ -178,6 +170,7 @@ export function createUploadEngine(deps: EngineDeps) {
   return {
     subscribe: store.subscribe,
     getState: store.get,
+    getInitialState: store.getInitial,
 
     add(chosen: readonly File[]) {
       const added = chosen.map((file) => {
@@ -190,11 +183,33 @@ export function createUploadEngine(deps: EngineDeps) {
 
     /** Finishes photos from an earlier visit that reached the server but were never tagged. */
     pickUp(garments: readonly Garment[]) {
-      const before = new Set(store.get().items.map((item) => item.key));
       send({ type: "picked_up", garments });
-      void lateCutouts(
-        garments.filter((garment) => !before.has(garment.client_upload_id) && !garment.cutout_url && garment.original_url),
+    },
+
+    /**
+     * Makes cutouts that were lost because the page was closed too soon.
+     * One at a time, so a phone does not hold every photo in memory at once.
+     */
+    async fillCutouts(garments: readonly Garment[]) {
+      if (fillingCutouts) return;
+      fillingCutouts = true;
+      const missing = garments.filter(
+        (garment) =>
+          !garment.cutout_url &&
+          garment.original_url &&
+          !cutouts.has(garment.client_upload_id) &&
+          deps.cutoutAttempts.worthTrying(garment.id),
       );
+      for (const garment of missing.slice(0, MAX_CUTOUTS_PER_VISIT)) {
+        try {
+          const cutout = await deps.cutOut(await deps.loadPhoto(garment));
+          if (cutout) deps.onGarment(await deps.putCutout(garment.id, cutout));
+          else deps.cutoutAttempts.record(garment.id);
+        } catch {
+          // Quiet for the same reason as above.
+        }
+      }
+      fillingCutouts = false;
     },
 
     /** Puts one garment through tagging again. */

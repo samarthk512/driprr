@@ -20,7 +20,7 @@ export function OptionButton({
       aria-pressed={chosen}
       onClick={onClick}
       className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-3.5 text-[0.9375rem] transition-colors ${
-        chosen ? "border-ink bg-ink font-semibold text-page" : "border-control/60 hover:border-ink"
+        chosen ? "border-ink bg-ink font-semibold text-page" : "border-control hover:border-ink"
       } ${className}`}
     >
       {swatch && <Swatch colour={swatch} />}

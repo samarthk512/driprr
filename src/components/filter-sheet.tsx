@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { Garment } from "@/lib/domain/garment";
 import type { Availability } from "@/lib/domain/taxonomy";
 import { activeFacetCount, facetOptions, FACETS, NO_FILTERS, toggle, type Facet, type WardrobeFilters } from "@/lib/ui/filter";
-import { countOf, sentenceCase } from "@/lib/ui/labels";
+import { AVAILABILITY_LABELS, countOf, sentenceCase } from "@/lib/ui/labels";
 import { SWATCHES } from "@/lib/ui/swatches";
 import { useApp } from "./app-provider";
 import { Button } from "./button";
@@ -16,12 +17,6 @@ const FACET_TITLES: Record<Facet, string> = {
   seasons: "Season",
   fits: "Fit",
   availability: "Availability",
-};
-
-export const AVAILABILITY_LABELS: Record<Availability, string> = {
-  available: "Available",
-  laundry: "In the laundry",
-  archived: "Archived",
 };
 
 function optionLabel(facet: Facet, value: string): string {
@@ -97,7 +92,7 @@ export function FilterSheet({
   );
 }
 
-function OptionGroup({ title, children }: { title: string; children: React.ReactNode }) {
+function OptionGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset className="mt-5 first:mt-2">
       <legend className="mb-2.5 font-semibold">{title}</legend>

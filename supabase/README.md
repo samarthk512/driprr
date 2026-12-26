@@ -61,10 +61,19 @@ Auth logs.
 2. Add the redirect URI `https://<ref>.supabase.co/auth/v1/callback`.
 3. In Supabase, open Authentication > Sign In / Providers > Google. Enable it and paste the client ID and secret.
 4. In Authentication > URL Configuration, set the Site URL to the app's address and add
-   `https://<app address>/auth/callback` to the redirect URLs.
+   `https://<app address>/**` to the redirect URLs.
 5. If Google is the only way in, turn off the Email provider on the same Providers page.
 
 While the Google consent screen is in testing mode, each person must also be added there as a test user.
+
+## Email links
+
+`templates/sign_in.html` makes links that work in any browser, including the installed home-screen app. On a hosted
+project, paste it into Authentication > Emails for both "Magic link" and "Confirm signup". With Supabase's default
+template, a link works only in the browser that asked for it.
+
+Supabase's built-in email sender is meant for testing and allows only a few messages an hour. Set up custom SMTP before
+inviting people who will use email links.
 
 ## Deleting an account
 

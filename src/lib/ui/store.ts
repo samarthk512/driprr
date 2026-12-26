@@ -4,6 +4,8 @@ export function createStore<T>(initial: T) {
   const listeners = new Set<() => void>();
   return {
     get: () => value,
+    /** What the server rendered. Hydration compares against this, even if data has arrived by then. */
+    getInitial: () => initial,
     set(next: T) {
       if (Object.is(next, value)) return;
       value = next;
@@ -15,3 +17,5 @@ export function createStore<T>(initial: T) {
     },
   };
 }
+
+export type Store<T> = ReturnType<typeof createStore<T>>;

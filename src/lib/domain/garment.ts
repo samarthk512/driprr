@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   AVAILABILITIES, CATEGORIES, COLOURS, FITS, FORMALITIES, PATTERNS,
-  PROCESSING_STATUSES, SEASONS, STYLE_TAGS, SUBCATEGORIES, WARMTHS,
+  PROCESSING_STATUSES, SEASONS, SUBCATEGORIES, WARMTHS,
 } from "./taxonomy";
 
 /** Fields the AI may suggest and the user may edit. `null` always means "not known". */

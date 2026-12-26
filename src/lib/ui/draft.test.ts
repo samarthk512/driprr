@@ -48,9 +48,8 @@ describe("needsCheck", () => {
   const draft = draftFrom(garment);
   const check = (field: Parameters<typeof needsCheck>[2], from = draft) => needsCheck(garment, from, field);
 
-  it("marks unsure and empty fields", () => {
+  it("marks unsure fields", () => {
     expect(check("fit")).toBe(true);
-    expect(check("material")).toBe(true);
     expect(check("pattern")).toBe(true); // a value without a confidence
   });
   it("leaves sure, confirmed and corrected fields alone", () => {
@@ -59,8 +58,14 @@ describe("needsCheck", () => {
     expect(check("formality")).toBe(false);
     expect(check("fit", setField(draft, "fit", "slim"))).toBe(false);
   });
-  it("accepts a confident empty list", () => {
-    expect(check("secondary_colours")).toBe(false);
+  it("does not nag about blanks a photo cannot answer, only about ones the wardrobe needs", () => {
+    const blank = testGarment({ material: null, secondary_colours: [], main_colour: null, warmth: null, ai_result: ai({}) });
+    const marked = (field: Parameters<typeof needsCheck>[2], from = blank) => needsCheck(from, draftFrom(from), field);
+    expect(marked("material")).toBe(false);
+    expect(marked("secondary_colours")).toBe(false);
+    expect(marked("main_colour")).toBe(true);
+    expect(marked("warmth")).toBe(true);
+    expect(marked("warmth", { ...blank, category: "accessory", subcategory: null })).toBe(false);
   });
   it("puts doubtful fields first and keeps every field once", () => {
     const order = reviewOrder(garment);
