@@ -68,6 +68,7 @@ In Supabase, open Authentication > URL Configuration, set the Site URL to the ap
    "Web application".
 2. Add the redirect URI `https://<ref>.supabase.co/auth/v1/callback`.
 3. In Supabase, open Authentication > Sign In / Providers > Google. Enable it and paste the client ID and secret.
+   The app's Google button appears by itself once this is on.
 4. If Google is the only way in, turn off the Email provider on the same Providers page.
 
 While the Google consent screen is in testing mode, each person must also be added there as a test user.

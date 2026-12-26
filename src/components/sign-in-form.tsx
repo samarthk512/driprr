@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { supabaseEnv } from "@/lib/supabase/env";
 import { safeNextPath } from "@/lib/supabase/redirect";
 import { emailLinkErrorCopy, SIGN_IN_ERRORS, signInErrorCopy } from "@/lib/ui/sign-in";
 import { Button } from "./button";
@@ -13,6 +14,16 @@ import { useSecondsUntil } from "./queue-strip";
 /** Supabase refuses a second link to the same address within a minute. */
 const RESEND_AFTER_MS = 60_000;
 
+async function googleIsOn(): Promise<boolean> {
+  try {
+    const { url, key } = supabaseEnv();
+    const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    return response.ok && (await response.json()).external?.google === true;
+  } catch {
+    return false;
+  }
+}
+
 export function SignInForm() {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
@@ -20,6 +31,16 @@ export function SignInForm() {
   const [email, setEmail] = useState("");
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [busy, setBusy] = useState<"google" | "email" | null>(null);
+  const [google, setGoogle] = useState(false);
+
+  // Supabase shows a bare error page for a provider that is off, so the button waits for it to be switched on.
+  useEffect(() => {
+    let live = true;
+    void googleIsOn().then((on) => live && setGoogle(on));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const returnTo = (path: "/auth/callback" | "/auth/confirm") =>
     `${window.location.origin}${path}?next=${encodeURIComponent(next)}`;
@@ -75,15 +96,6 @@ export function SignInForm() {
   return (
     <div className="mt-8">
       {problem && <div className="mb-5">{problem}</div>}
-      <Button look="secondary" className="w-full" busy={busy === "google"} onClick={withGoogle}>
-        <GoogleMark />
-        Continue with Google
-      </Button>
-      <div className="my-6 flex items-center gap-4 text-sm text-muted">
-        <span className="h-px flex-1 bg-line" />
-        or use your email
-        <span className="h-px flex-1 bg-line" />
-      </div>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -107,6 +119,19 @@ export function SignInForm() {
           Email me a link
         </Button>
       </form>
+      {google && (
+        <>
+          <div className="my-6 flex items-center gap-4 text-sm text-muted">
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <Button look="secondary" className="w-full" busy={busy === "google"} onClick={withGoogle}>
+            <GoogleMark />
+            Continue with Google
+          </Button>
+        </>
+      )}
       <p className="mt-6 text-sm text-muted">Invite-only for now. Use the address that was invited.</p>
     </div>
   );
