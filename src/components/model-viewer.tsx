@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type DetailedHTMLProps, type HTMLAttributes } from "react";
+import { useEffect, useRef, useState, type DetailedHTMLProps, type HTMLAttributes, type ReactNode } from "react";
 import { Spinner } from "./icons";
 
 declare module "react" {
@@ -12,8 +12,21 @@ declare module "react" {
   }
 }
 
-/** A 3D model to turn with a finger or the arrow keys. The viewer is large, so it loads only when shown. */
-export function ModelViewer({ url, label, className = "" }: { url: string; label: string; className?: string }) {
+/**
+ * A 3D model to turn with a finger or the arrow keys. The viewer is large, so it loads only when needed.
+ * `placeholder` stays visible until the model is.
+ */
+export function ModelViewer({
+  url,
+  label,
+  placeholder,
+  className = "",
+}: {
+  url: string;
+  label: string;
+  placeholder: ReactNode;
+  className?: string;
+}) {
   const viewer = useRef<HTMLElement>(null);
   const [state, setState] = useState<"loading" | "shown" | "failed">("loading");
 
@@ -32,7 +45,7 @@ export function ModelViewer({ url, label, className = "" }: { url: string; label
   }, []);
 
   return (
-    <div className={`relative overflow-hidden rounded-md bg-line/45 ${className}`}>
+    <div className={`relative overflow-hidden rounded-md bg-ground ${className}`}>
       <model-viewer
         ref={viewer}
         src={url}
@@ -41,19 +54,35 @@ export function ModelViewer({ url, label, className = "" }: { url: string; label
         touch-action="pan-y"
         shadow-intensity="0.8"
         environment-image="neutral"
+        camera-orbit="28deg 80deg auto"
         style={{ width: "100%", height: "100%", backgroundColor: "transparent" }}
       />
       {state !== "shown" && (
-        <p role="status" className="absolute inset-0 flex items-center justify-center gap-2 px-6 text-center text-muted">
-          {state === "loading" ? (
-            <>
-              <Spinner /> Loading 3D
-            </>
-          ) : (
-            "3D could not be shown. Check your signal and open this item again."
-          )}
-        </p>
+        <div className="absolute inset-0">
+          {placeholder}
+          <StageNote>
+            {state === "loading" ? (
+              <>
+                <Spinner /> Loading 3D
+              </>
+            ) : (
+              "3D could not be shown"
+            )}
+          </StageNote>
+        </div>
       )}
     </div>
+  );
+}
+
+/** A line of status on top of the picture. */
+export function StageNote({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="absolute bottom-2 left-2 flex min-h-11 items-center gap-2 rounded-md bg-page px-3.5 text-sm font-medium text-ink shadow-sm"
+    >
+      {children}
+    </p>
   );
 }

@@ -13,11 +13,12 @@ import { BackLink } from "./back-link";
 import { Button, LinkButton } from "./button";
 import { DeleteDialog } from "./delete-dialog";
 import { CubeIcon, PhotosIcon, RedoIcon, Spinner, TrashIcon } from "./icons";
-import { ModelViewer } from "./model-viewer";
+import { ModelViewer, StageNote } from "./model-viewer";
 import { Notice } from "./notice";
 import { PhotoStage } from "./photo-stage";
 import { useDraft } from "./use-draft";
 import { useModel } from "./use-model";
+import { useSolid } from "./use-solid";
 
 const STAGE = "mt-1 h-[52svh] lg:h-[calc(100dvh-10rem)]";
 const LAYOUT = "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-12";
@@ -67,6 +68,10 @@ function Detail({ garment }: { garment: Garment }) {
   const queue = useQueue();
   const state = useDraft(garment);
   const model = useModel(garment);
+  const solid = useSolid(garment);
+  const [flat, setFlat] = useState(false);
+  // The paid model, where there is one, knows more about the sides than the one made here.
+  const solidUrl = model.url ?? solid.url;
   const [notes, setNotes] = useState<string | null>(null);
   const [open, setOpen] = useState<AttributeField | null>(null);
   const [saving, setSaving] = useState(false);
@@ -130,16 +135,35 @@ function Detail({ garment }: { garment: Garment }) {
     <div className={`${LAYOUT} ${dirty ? "pb-36" : "pb-16"} lg:pb-0`}>
       <div className="lg:sticky lg:top-6 lg:self-start">
         <BackLink />
-        {model.shown && model.url ? (
-          <ModelViewer key={model.url} url={model.url} label={garmentName(garment)} className={STAGE} />
+        {solidUrl && !flat ? (
+          <ModelViewer
+            key={solidUrl}
+            url={solidUrl}
+            label={garmentName(garment)}
+            className={STAGE}
+            placeholder={<PhotoStage garment={garment} className="size-full" />}
+          />
         ) : (
-          <PhotoStage garment={garment} className={STAGE} />
+          <div className={`relative ${STAGE}`}>
+            <PhotoStage garment={garment} className="size-full" />
+            {!solidUrl && solid.state === "making" && (
+              <StageNote>
+                <Spinner /> Making 3D
+              </StageNote>
+            )}
+          </div>
         )}
-        {model.state === "ready" && (
-          <Button look="secondary" className="mt-3 w-full" onClick={() => model.setShown(!model.shown)}>
-            {model.shown ? <PhotosIcon /> : <CubeIcon />}
-            {model.shown ? "Show photo" : "Show in 3D"}
-          </Button>
+        {solidUrl && (
+          <>
+            <Button look="secondary" className="mt-3 w-full" onClick={() => setFlat(!flat)}>
+              {flat ? <CubeIcon /> : <PhotosIcon />}
+              {flat ? "Show in 3D" : "Show photo"}
+            </Button>
+            {!flat && <p className="mt-2 text-sm text-muted">Drag to turn. The front is your photo, the depth and back are estimated.</p>}
+          </>
+        )}
+        {!solidUrl && solid.state === "failed" && (
+          <p className="mt-2 text-sm text-muted">No 3D for this one. A photo on a plain background works best.</p>
         )}
       </div>
 
@@ -186,7 +210,7 @@ function Detail({ garment }: { garment: Garment }) {
           <div className="mt-4 space-y-2">
             {model.state === "none" && (
               <Notice
-                title="See these in 3D"
+                title="Get a more exact 3D model"
                 action={
                   <Button look="secondary" busy={model.starting} onClick={model.start}>
                     <CubeIcon />
@@ -198,11 +222,11 @@ function Detail({ garment }: { garment: Garment }) {
               </Notice>
             )}
             {model.state === "making" && (
-              <Notice live="status" title="Making the 3D model">
+              <Notice live="status" title="Making the more exact 3D model">
                 This takes a minute or two. You can leave this page.
               </Notice>
             )}
-            {model.state === "failed" && <Notice title="No 3D model">The 3D service could not make one from this photo.</Notice>}
+            {model.state === "failed" && <Notice title="No more exact 3D model">The 3D service could not make one from this photo.</Notice>}
             {model.error && (
               <p role="alert" className="font-medium text-alarm">
                 {model.error}

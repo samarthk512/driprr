@@ -21,7 +21,6 @@ export function useModel(garment: Garment) {
   const { id } = garment;
   const asks = garment.category === "footwear";
   const [model, setModel] = useState<GarmentModel | null>(null);
-  const [shown, setShown] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const making = model?.state === "making";
@@ -35,8 +34,6 @@ export function useModel(garment: Garment) {
         const next = await api.getModel(id);
         if (stopped) return;
         setModel(next);
-        // It was being made a moment ago, so this is what the user is waiting for.
-        if (making && next.state === "ready") setShown(true);
       } catch {
         // 3D is an extra: without an answer the page simply stays as it is.
       }
@@ -61,5 +58,5 @@ export function useModel(garment: Garment) {
     setStarting(false);
   }
 
-  return { state: asks ? model?.state ?? "off" : "off", url: model?.url ?? null, shown, setShown, starting, start, error };
+  return { state: asks ? model?.state ?? "off" : "off", url: model?.url ?? null, starting, start, error };
 }

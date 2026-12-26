@@ -47,7 +47,11 @@ Private bucket `models`, 25 MB limit, `model/gltf-binary`, same policies. Path: 
 
 ## 3D models
 
-Footwear only, made by Trellis 2 on fal.ai (`src/lib/models/`). `garment_models` holds one row per paid attempt and is never
+Every garment: `src/lib/solid/` builds a GLB in a worker on the user's device, each time the item page opens. It inflates the
+outline of the cutout (`shape.ts`), dresses the front in the photo and the back in its cloth (`paint.ts`), and takes thickness
+and shine from the garment's type (`look.ts`). Nothing is stored or sent. Depth and back are estimates.
+
+Optionally, for footwear only and paid, a model made by Trellis 2 on fal.ai (`src/lib/models/`). `garment_models` holds one row per paid attempt and is never
 cleaned up, because the total of `MODEL_LIMIT` attempts, shared by all users, is counted from it. Clients can only read their
 own rows; `start_garment_model`, `record_garment_model` and `cancel_garment_model` do the writing. A refused request gives its
 attempt back, an accepted one never does.

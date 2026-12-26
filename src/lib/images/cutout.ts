@@ -18,18 +18,19 @@ let queue: Promise<unknown> = Promise.resolve();
 /**
  * Cuts the garment out of its background: WebP with alpha (PNG where the browser cannot write WebP), cropped,
  * at most 1000 px. Never throws. Null means "show the original photo": the result was doubtful, or it failed.
+ * `evenIfDoubtful` also returns a rough result, for uses where any outline beats none.
  * Calls run one at a time in the order they were made.
  */
-export function createCutout(image: Blob): Promise<Blob | null> {
-  const result = queue.then(() => run(image)).catch(() => null);
+export function createCutout(image: Blob, { evenIfDoubtful = false } = {}): Promise<Blob | null> {
+  const result = queue.then(() => run({ image, evenIfDoubtful })).catch(() => null);
   queue = result;
   return result;
 }
 
-async function run(image: Blob): Promise<Blob | null> {
+async function run(request: CutoutRequest): Promise<Blob | null> {
   if (typeof Worker === "undefined" || Date.now() < pausedUntil) return null;
   clearTimeout(idleTimer);
-  const { cutout, failed } = await ask(image);
+  const { cutout, failed } = await ask(request);
   if (failed === "setup") {
     // The runtime cannot start twice in one worker, so the next attempt needs a new one.
     stop();
@@ -47,7 +48,7 @@ function stop() {
   ready = false;
 }
 
-function ask(image: CutoutRequest): Promise<CutoutReply> {
+function ask(request: CutoutRequest): Promise<CutoutReply> {
   worker ??= new Worker(new URL("./cutout.worker.ts", import.meta.url), { type: "module" });
   const current = worker;
   return new Promise((resolve) => {
@@ -64,6 +65,6 @@ function ask(image: CutoutRequest): Promise<CutoutReply> {
       clearTimeout(timer);
       resolve(data);
     };
-    current.postMessage(image);
+    current.postMessage(request);
   });
 }

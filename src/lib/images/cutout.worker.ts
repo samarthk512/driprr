@@ -21,7 +21,10 @@ import {
   type MaskQuality,
 } from "./maths";
 
-export type CutoutRequest = Blob;
+export interface CutoutRequest {
+  image: Blob;
+  evenIfDoubtful: boolean;
+}
 export interface CutoutReply {
   /** Null when the mask was not good enough, or on a failure. */
   cutout: Blob | null;
@@ -75,7 +78,7 @@ function draw(bitmap: ImageBitmap, source: { x: number; y: number; width: number
   return { canvas, context, pixels: context.getImageData(0, 0, out.width, out.height) };
 }
 
-async function cutOut(model: Model, photo: Blob): Promise<CutoutReply> {
+async function cutOut(model: Model, { image: photo, evenIfDoubtful }: CutoutRequest): Promise<CutoutReply> {
   const bitmap = await createImageBitmap(photo);
   try {
     const small = draw(bitmap, { x: 0, y: 0, width: bitmap.width, height: bitmap.height }, MASK).pixels.data;
@@ -83,7 +86,7 @@ async function cutOut(model: Model, photo: Blob): Promise<CutoutReply> {
     const mask = dropSpecks(normalise(raw), MASK);
     const quality = measureMask(raw, mask, MASK);
     const box = boundingBox(mask, MASK);
-    if (!box || !isTrustworthy(quality)) return { cutout: null, quality };
+    if (!box || !(evenIfDoubtful || isTrustworthy(quality))) return { cutout: null, quality };
 
     const crop = cropBox(box, MASK, bitmap);
     const size = fitWithin(crop, MAX_SIDE);

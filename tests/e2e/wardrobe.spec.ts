@@ -66,23 +66,29 @@ test("photos become tagged, reviewed garments that only their owner can see", as
   await page.goto(`/wardrobe/${older[0].id}`);
   await expect(page.getByRole("heading", { name: "Air Jordan 1 High" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Colourway.*Pine Green/ })).toBeVisible();
+  // Every garment turns up in 3D by itself, made on the device.
+  await expect(page.getByRole("button", { name: "Show photo" })).toBeVisible();
+  await expect(page.getByText("Loading 3D")).toHaveCount(0);
+  await expect(page.getByText("3D could not be shown")).toHaveCount(0);
+  await shoot(page, "6-solid");
+  await page.getByRole("button", { name: "Show photo" }).click();
+  await expect(page.getByRole("button", { name: "Show in 3D" })).toBeVisible();
   await page.getByRole("button", { name: /Colourway/ }).scrollIntoViewIfNeeded();
   await shoot(page, "7-product");
 
-  // Shoes can be made into a 3D model. It is saved, so it is there again after a reload.
+  // Shoes can also get a paid model, which then takes the place of ours. It is saved, so it is there again after a reload.
   await expect(page.getByRole("button", { name: "Make 3D model" })).toHaveCount(0);
   await admin.from("wardrobe_items").update({ category: "footwear", subcategory: "trainers" }).eq("id", older[0].id).throwOnError();
   await page.reload();
   await shoot(page, "8-offer");
   await page.getByRole("button", { name: "Make 3D model" }).click();
-  await expect(page.getByText("Making the 3D model")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Show photo" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Making the more exact 3D model")).toBeVisible();
+  await expect(page.getByText("Making the more exact 3D model")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByText("Loading 3D")).toHaveCount(0);
   await expect(page.getByText("3D could not be shown")).toHaveCount(0);
   await shoot(page, "9-model");
   await page.reload();
-  await page.getByRole("button", { name: "Show in 3D" }).click();
-  await expect(page.getByText("Loading 3D")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Make 3D model" })).toHaveCount(0);
   await admin.from("garment_models").delete().eq("item_id", older[0].id).throwOnError();
 
   // Someone else sees none of it.
