@@ -15,6 +15,8 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/sign-in`,
     env: {
       VISION_PROVIDER: process.env.E2E_VISION ?? "mock",
+      MODEL_PROVIDER: "mock",
+      MODEL_LIMIT: "1000000",
       WEATHER_PROVIDER: process.env.E2E_WEATHER ?? "mock",
     },
   },

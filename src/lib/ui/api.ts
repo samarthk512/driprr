@@ -1,5 +1,6 @@
 import { API_ERROR_CODES, type ApiError, type ApiErrorCode, type Garment, type GarmentPatch } from "@/lib/domain/garment";
 import type { Compromise, FeedbackType, Outfit, Place, Slot, TodayPlan } from "@/lib/domain/outfit";
+import type { GarmentModel } from "@/lib/domain/model";
 import { Failure } from "./failures";
 
 const QUICK = 30_000;
@@ -98,6 +99,12 @@ export const api = {
   },
   async deleteGarment(id: string): Promise<void> {
     await request(itemPath(id), { method: "DELETE" });
+  },
+  async getModel(id: string): Promise<GarmentModel> {
+    return ((await (await request(itemPath(id, "/model"), { cache: "no-store" }, SLOW)).json()) as { model: GarmentModel }).model;
+  },
+  async makeModel(id: string): Promise<GarmentModel> {
+    return ((await (await request(itemPath(id, "/model"), { method: "POST" }, SLOW)).json()) as { model: GarmentModel }).model;
   },
   async giveConsent(): Promise<void> {
     await request("/api/consent", { method: "POST" });

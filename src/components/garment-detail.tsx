@@ -12,11 +12,14 @@ import { AttributeRows } from "./attribute-rows";
 import { BackLink } from "./back-link";
 import { Button, LinkButton } from "./button";
 import { DeleteDialog } from "./delete-dialog";
-import { RedoIcon, Spinner, TrashIcon } from "./icons";
+import { CubeIcon, PhotosIcon, RedoIcon, Spinner, TrashIcon } from "./icons";
+import { ModelViewer } from "./model-viewer";
 import { Notice } from "./notice";
 import { PhotoStage } from "./photo-stage";
 import { useDraft } from "./use-draft";
+import { useModel } from "./use-model";
 
+const STAGE = "mt-1 h-[52svh] lg:h-[calc(100dvh-10rem)]";
 const LAYOUT = "lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:gap-12";
 
 export function GarmentDetailSkeleton() {
@@ -63,6 +66,7 @@ function Detail({ garment }: { garment: Garment }) {
   const router = useRouter();
   const queue = useQueue();
   const state = useDraft(garment);
+  const model = useModel(garment);
   const [notes, setNotes] = useState<string | null>(null);
   const [open, setOpen] = useState<AttributeField | null>(null);
   const [saving, setSaving] = useState(false);
@@ -126,7 +130,17 @@ function Detail({ garment }: { garment: Garment }) {
     <div className={`${LAYOUT} ${dirty ? "pb-36" : "pb-16"} lg:pb-0`}>
       <div className="lg:sticky lg:top-6 lg:self-start">
         <BackLink />
-        <PhotoStage garment={garment} className="mt-1 h-[52svh] lg:h-[calc(100dvh-10rem)]" />
+        {model.shown && model.url ? (
+          <ModelViewer key={model.url} url={model.url} label={garmentName(garment)} className={STAGE} />
+        ) : (
+          <PhotoStage garment={garment} className={STAGE} />
+        )}
+        {model.state === "ready" && (
+          <Button look="secondary" className="mt-3 w-full" onClick={() => model.setShown(!model.shown)}>
+            {model.shown ? <PhotosIcon /> : <CubeIcon />}
+            {model.shown ? "Show photo" : "Show in 3D"}
+          </Button>
+        )}
       </div>
 
       <div className="mt-5 lg:mt-12 lg:pb-10">
@@ -167,6 +181,35 @@ function Detail({ garment }: { garment: Garment }) {
             </Notice>
           )}
         </div>
+
+        {(model.state === "none" || model.state === "making" || model.state === "failed") && (
+          <div className="mt-4 space-y-2">
+            {model.state === "none" && (
+              <Notice
+                title="See these in 3D"
+                action={
+                  <Button look="secondary" busy={model.starting} onClick={model.start}>
+                    <CubeIcon />
+                    Make 3D model
+                  </Button>
+                }
+              >
+                Sends this photo to fal.ai and uses about $0.30 of its credit. Sides the photo does not show are guessed.
+              </Notice>
+            )}
+            {model.state === "making" && (
+              <Notice live="status" title="Making the 3D model">
+                This takes a minute or two. You can leave this page.
+              </Notice>
+            )}
+            {model.state === "failed" && <Notice title="No 3D model">The 3D service could not make one from this photo.</Notice>}
+            {model.error && (
+              <p role="alert" className="font-medium text-alarm">
+                {model.error}
+              </p>
+            )}
+          </div>
+        )}
 
         <AvailabilityPicker garment={garment} onPick={(availability) => send({ availability }, AVAILABILITY_LABELS[availability])} />
 

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AiResult, Garment, GarmentPatch, GarmentRow } from "@/lib/domain/garment";
 import { VisionRateLimited, VisionUnavailable, VisionBadResponse, type VisionProvider } from "@/lib/vision/types";
+import { MODELS_BUCKET, modelPath } from "@/lib/models/files";
 import { ServiceError, internalError, logFailure, notFound } from "./errors";
 import { processCutout, processOriginal } from "./image";
 import { buildPatchUpdate, buildTaggingUpdate, statusAfterFailure, type RowUpdate } from "./merge";
@@ -49,6 +50,9 @@ async function findRow({ supabase, userId }: Context, column: "id" | "client_upl
   if (error) throw failed("load", error);
   return data as GarmentRow | null;
 }
+
+/** The bare row, for services that build on a garment. */
+export const getGarmentRow = (context: Context, id: string): Promise<GarmentRow> => loadRow(context, id);
 
 async function loadRow(context: Context, id: string): Promise<GarmentRow> {
   const row = isUuid(id) ? await findRow(context, "id", id) : null;
@@ -177,7 +181,11 @@ export async function deleteGarment(context: Context, id: string): Promise<void>
   const row = await loadRow(context, id);
   // Photos first: if this fails the item is still listed and can be deleted again.
   const paths = [originalPath(row), cutoutPath(row)];
-  if (!await removeFiles(supabase, paths, "delete photos")) throw internalError();
+  const removed = await Promise.all([
+    removeFiles(supabase, paths, "delete photos"),
+    removeFiles(supabase, [modelPath(userId, id)], "delete 3D model", MODELS_BUCKET),
+  ]);
+  if (removed.includes(false)) throw internalError();
   const { error } = await supabase.from(TABLE).delete().eq("id", id).eq("user_id", userId);
   if (error) throw failed("delete item", error);
   // A cutout saved between the two steps would be left behind without this.
@@ -206,8 +214,8 @@ export async function saveCutout(context: Context, id: string, file: Uint8Array)
   throw notFound();
 }
 
-async function removeFiles(supabase: SupabaseClient, paths: string[], step: string): Promise<boolean> {
-  const { error } = await supabase.storage.from(BUCKET).remove(paths);
+async function removeFiles(supabase: SupabaseClient, paths: string[], step: string, bucket = BUCKET): Promise<boolean> {
+  const { error } = await supabase.storage.from(bucket).remove(paths);
   if (error) logFailure(step, error);
   return !error;
 }

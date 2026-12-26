@@ -39,6 +39,7 @@ export const HangerIcon = icon(<path d="M12 10.5V9.3c0-1.2 2-1.4 2-3.3a2 2 0 0 0
 export const TodayIcon = icon(<path d="M12 15.8a3.8 3.8 0 1 0 0-7.6 3.8 3.8 0 0 0 0 7.6ZM12 3v1.8M12 19.2V21M3 12h1.8M19.2 12H21M5.6 5.6l1.3 1.3M17.1 17.1l1.3 1.3M18.4 5.6l-1.3 1.3M6.9 17.1l-1.3 1.3" />);
 export const SwapIcon = icon(<path d="M4 8.5h14.5M15 5l3.5 3.5L15 12M20 15.5H5.5M9 12l-3.5 3.5L9 19" />);
 export const PlaceIcon = icon(<path d="M12 21c4.3-4.6 6.5-8.1 6.5-11a6.5 6.5 0 0 0-13 0c0 2.9 2.2 6.4 6.5 11ZM12 12.2a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6Z" />);
+export const CubeIcon = icon(<path d="m12 3.5 7.5 4.200v8.600L12 20.500l-7.500-4.200V7.700ZM4.500 7.700 12 12l7.500-4.300M12 12v8.500" />);
 export const PencilIcon = icon(<path d="m4.5 19.5.9-4L16 4.9l3.1 3.1L8.5 18.6ZM13.8 7.1l3.1 3.1" />);
 
 /** These two are filled in while they are on. */

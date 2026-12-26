@@ -43,6 +43,15 @@ Private bucket `wardrobe`, 5 MB limit, `image/jpeg`, `image/webp`, `image/png`.
 Paths: `{user_id}/{item_id}/original.jpg` and `{user_id}/{item_id}/cutout.webp`.
 Policies allow access only when the first folder is the caller's id.
 
+Private bucket `models`, 25 MB limit, `model/gltf-binary`, same policies. Path: `{user_id}/{item_id}/model.glb`.
+
+## 3D models
+
+Footwear only, made by Trellis 2 on fal.ai (`src/lib/models/`). `garment_models` holds one row per paid attempt and is never
+cleaned up, because the total of `MODEL_LIMIT` attempts, shared by all users, is counted from it. Clients can only read their
+own rows; `start_garment_model`, `record_garment_model` and `cancel_garment_model` do the writing. A refused request gives its
+attempt back, an accepted one never does.
+
 ## HTTP API
 
 All routes need a session and use the user's own Supabase client, never a service key. Errors use `ApiError`.
@@ -56,6 +65,8 @@ All routes need a session and use the user's own Supabase client, never a servic
 | `DELETE /api/garments/[id]` | none | 204, row and both images gone |
 | `PUT /api/garments/[id]/cutout` | multipart: `file` (webp or png with alpha) | `{ garment }` |
 | `POST /api/garments/[id]/tag` | none | `{ garment }` once tagging ends; status `needs_review`, or `ready` for a second look |
+| `GET /api/garments/[id]/model` | none | `{ model: GarmentModel }`; also moves a running model on |
+| `POST /api/garments/[id]/model` | none | `{ model }`, costs about $0.30; 429 `quota_exceeded` once `MODEL_LIMIT` is used |
 | `POST /api/consent` | none | 204, sets `ai_consent_at` |
 
 Status codes: 401 `unauthenticated`; 404 `not_found` (also for another user's item); 400 `invalid_input`;
@@ -89,4 +100,5 @@ Tagging rules:
 ## Environment
 
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`
-(default `gemini-3.5-flash-lite`), `VISION_PROVIDER` (`gemini` or `mock`), `AI_DAILY_LIMIT` (default 50).
+(default `gemini-3.5-flash-lite`), `VISION_PROVIDER` (`gemini` or `mock`), `AI_DAILY_LIMIT` (default 50),
+`FAL_KEY` (optional; without it 3D is not offered), `MODEL_LIMIT` (default 4), `MODEL_PROVIDER` (`mock` for tests).
