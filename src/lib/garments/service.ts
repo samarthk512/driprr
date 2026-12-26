@@ -60,7 +60,8 @@ async function toGarment(supabase: SupabaseClient, row: GarmentRow): Promise<Gar
   return (await toGarments(supabase, [row]))[0];
 }
 
-async function toGarments(supabase: SupabaseClient, rows: GarmentRow[]): Promise<Garment[]> {
+/** Turns rows into what the API returns, signing all pictures in as few calls as possible. */
+export async function toGarments(supabase: SupabaseClient, rows: GarmentRow[]): Promise<Garment[]> {
   const paths = rows.flatMap((row) => (row.cutout_path ? [row.original_path, row.cutout_path] : [row.original_path]));
   const urls = new Map<string, string>();
   for (let start = 0; start < paths.length; start += SIGN_BATCH) {
@@ -295,7 +296,7 @@ function toServiceError(problem: unknown): ServiceError {
   }
   if (problem instanceof VisionUnavailable || problem instanceof VisionBadResponse) {
     // These messages are written by us and hold no user data.
-    console.error(`[garments] ${problem.name}: ${problem.message}`);
+    console.error(`[api] ${problem.name}: ${problem.message}`);
     return new ServiceError("ai_unavailable", "The AI could not tag this photo right now. Please try again later.");
   }
   return failed("tag", problem);
@@ -303,7 +304,8 @@ function toServiceError(problem: unknown): ServiceError {
 
 const alreadyProcessing = () => new ServiceError("already_processing", "This photo is already being tagged.");
 
-function failed(step: string, error: unknown): ServiceError {
+/** Logs the real problem and gives the user a neutral one. */
+export function failed(step: string, error: unknown): ServiceError {
   logFailure(step, error);
   return internalError();
 }

@@ -32,13 +32,13 @@ export class ServiceError extends Error {
   }
 }
 
-export const notFound = () => new ServiceError("not_found", "We couldn't find that item.");
+export const notFound = (what = "item") => new ServiceError("not_found", `We couldn't find that ${what}.`);
 export const internalError = () => new ServiceError("internal", "Something went wrong. Please try again.");
 
 /** Logs which step failed. Never the message: database and storage errors can quote user data. */
 export function logFailure(step: string, error: unknown): void {
   const details = error as { name?: unknown; code?: unknown; status?: unknown } | null;
-  console.error(`[garments] ${step} failed`, {
+  console.error(`[api] ${step} failed`, {
     name: details?.name, code: details?.code, status: details?.status,
   });
 }

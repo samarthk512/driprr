@@ -54,15 +54,21 @@ Auth logs.
 `db push` sends migrations only, not `config.jsonc`, so sign-in settings are made in the dashboard. Never run
 `db reset` against the hosted project: it wipes the database.
 
+## Put the app online
+
+Vercel builds `main` on every push; `vercel.json` keeps the server functions in Frankfurt, next to the database. Set these for
+Production: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY` (as Sensitive), and
+optionally the others in `.env.example`. The two public ones are built in, so redeploy after changing them.
+In Supabase, open Authentication > URL Configuration, set the Site URL to the app's address and add
+`https://<app address>/**` to the redirect URLs.
+
 ## Google sign-in
 
 1. In Google Cloud Console, set up the OAuth consent screen, then create an OAuth client ID of type
    "Web application".
 2. Add the redirect URI `https://<ref>.supabase.co/auth/v1/callback`.
 3. In Supabase, open Authentication > Sign In / Providers > Google. Enable it and paste the client ID and secret.
-4. In Authentication > URL Configuration, set the Site URL to the app's address and add
-   `https://<app address>/**` to the redirect URLs.
-5. If Google is the only way in, turn off the Email provider on the same Providers page.
+4. If Google is the only way in, turn off the Email provider on the same Providers page.
 
 While the Google consent screen is in testing mode, each person must also be added there as a test user.
 

@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: APP_NAME,
     description: APP_DESCRIPTION,
     lang: "en-GB",
-    start_url: "/wardrobe",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     background_color: "#f8f9f9",

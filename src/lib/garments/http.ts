@@ -33,8 +33,8 @@ export function errorResponse(error: unknown): Response {
 }
 
 /** Reads the body but gives up as soon as it passes the limit, whatever Content-Length claims. */
-async function readBody(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
-  const tooLarge = () => new ServiceError("too_large", "That upload is too large. The limit is 5 MB.");
+async function readBody(request: Request, limit: number, message: string): Promise<Uint8Array<ArrayBuffer>> {
+  const tooLarge = () => new ServiceError("too_large", message);
   if (Number(request.headers.get("content-length")) > limit) throw tooLarge();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -58,8 +58,10 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array<Arr
   return body;
 }
 
-export async function readJson(request: Request): Promise<unknown> {
-  const body = await readBody(request, MAX_JSON_BYTES);
+/** `whenEmpty` is the answer for a request without a body, on routes where the body is optional. */
+export async function readJson(request: Request, whenEmpty?: unknown): Promise<unknown> {
+  const body = await readBody(request, MAX_JSON_BYTES, "That request is too large.");
+  if (body.byteLength === 0 && whenEmpty !== undefined) return whenEmpty;
   try {
     return JSON.parse(new TextDecoder().decode(body));
   } catch {
@@ -68,7 +70,7 @@ export async function readJson(request: Request): Promise<unknown> {
 }
 
 export async function readUpload(request: Request): Promise<{ form: FormData; file: Uint8Array }> {
-  const body = await readBody(request, MAX_FILE_BYTES + MULTIPART_OVERHEAD);
+  const body = await readBody(request, MAX_FILE_BYTES + MULTIPART_OVERHEAD, "That upload is too large. The limit is 5 MB.");
   let form: FormData;
   try {
     form = await new Response(body, { headers: { "Content-Type": request.headers.get("content-type") ?? "" } }).formData();

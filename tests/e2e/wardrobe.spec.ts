@@ -1,48 +1,8 @@
-import path from "node:path";
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { admin, cleanUp, invite, newEmail, stack, trackByEmail } from "../db/helpers";
+import { expect, test } from "@playwright/test";
+import { admin, newEmail } from "../db/helpers";
+import { photo, removeEveryone, requestLink, shoot, signIn, watchOffSite } from "./helpers";
 
-const photo = (name: string) => path.join(__dirname, "photos", name);
-const shots = process.env.E2E_SHOTS;
-const shoot = async (page: Page, name: string) => {
-  if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) });
-};
-
-const emails: string[] = [];
-
-test.afterAll(async () => {
-  for (const email of emails) await trackByEmail(email);
-  await cleanUp();
-});
-
-async function requestLink(page: Page, email: string) {
-  await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: /email|link/i }).first().click();
-}
-
-async function linkFor(email: string): Promise<string> {
-  let html = "";
-  await expect.poll(async () => {
-    const found = await (await fetch(`${stack.mailUrl}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`)).json();
-    if (!found.messages?.length) return false;
-    html = (await (await fetch(`${stack.mailUrl}/api/v1/message/${found.messages[0].ID}`)).json()).HTML;
-    return true;
-  }).toBe(true);
-  return html.match(/href="([^"]+)"/)![1].replaceAll("&amp;", "&");
-}
-
-/** Signs up a new, invited person by email link. The link is opened in a different browser on purpose. */
-async function signIn(browser: Browser, page: Page): Promise<Page> {
-  const email = newEmail();
-  emails.push(email);
-  await invite(email);
-  await requestLink(page, email);
-  const other = await (await browser.newContext()).newPage();
-  await other.goto(await linkFor(email));
-  await expect(other).toHaveURL(/\/wardrobe$/);
-  return other;
-}
+test.afterAll(removeEveryone);
 
 test("signed-out visitors and uninvited addresses are kept out", async ({ page, request }) => {
   await page.goto("/wardrobe");
@@ -53,12 +13,8 @@ test("signed-out visitors and uninvited addresses are kept out", async ({ page, 
 });
 
 test("photos become tagged, reviewed garments that only their owner can see", async ({ browser, page: first }) => {
-  const offSite: string[] = [];
   const page = await signIn(browser, first);
-  page.on("request", (request) => {
-    const { protocol, hostname } = new URL(request.url());
-    if (protocol.startsWith("http") && hostname !== "127.0.0.1") offSite.push(request.url());
-  });
+  const offSite = watchOffSite(page);
   await shoot(page, "1-empty");
 
   // Consent comes before the first photo.

@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef } from "react";
 import { useAccount } from "./app-provider";
-import { Button } from "./button";
+import { Button, LinkButton } from "./button";
 
 export function AccountMenu() {
   const { email } = useAccount();
@@ -35,7 +35,10 @@ export function AccountMenu() {
       >
         <p className="text-sm text-muted">Signed in as</p>
         <p className="mt-0.5 font-semibold break-all">{email ?? "Loading"}</p>
-        <form action="/auth/sign-out" method="post" className="mt-4">
+        <LinkButton href="/settings" look="quiet" className="mt-3 -ml-3" onClick={() => ref.current?.hidePopover()}>
+          Settings
+        </LinkButton>
+        <form action="/auth/sign-out" method="post" className="mt-2">
           <Button type="submit" look="secondary" className="w-full">
             Sign out
           </Button>

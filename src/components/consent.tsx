@@ -32,6 +32,10 @@ export function Consent() {
           Each photo is sent to <strong>Google Gemini</strong>, an AI service, which works out the type, colour and style.
         </p>
         <p>
+          To word the reason for an outfit, Gemini also gets the names of your clothes, the day&rsquo;s weather numbers and
+          the occasion, but not your city.
+        </p>
+        <p>
           This app uses Google&rsquo;s <strong>free plan</strong>. Under that plan Google may use what it receives to improve
           its products, and people may review it.
         </p>

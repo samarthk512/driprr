@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3000; // The local Supabase stack only allows sign-in redirects to this port.
 
-/** Needs `npx supabase start` and a production build. Set E2E_VISION=gemini to use the real AI. */
+/** Needs `npx supabase start` and a production build. Set E2E_VISION=gemini or E2E_WEATHER=open-meteo for the real services. */
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 90_000,
@@ -13,6 +13,9 @@ export default defineConfig({
   webServer: {
     command: `npx next start -p ${PORT}`,
     url: `http://127.0.0.1:${PORT}/sign-in`,
-    env: { VISION_PROVIDER: process.env.E2E_VISION ?? "mock" },
+    env: {
+      VISION_PROVIDER: process.env.E2E_VISION ?? "mock",
+      WEATHER_PROVIDER: process.env.E2E_WEATHER ?? "mock",
+    },
   },
 });

@@ -15,7 +15,7 @@ const RESEND_AFTER_MS = 60_000;
 
 export function SignInForm() {
   const params = useSearchParams();
-  const next = safeNextPath(params.get("next"), "/wardrobe");
+  const next = safeNextPath(params.get("next"));
   const [error, setError] = useState(() => signInErrorCopy(params.get("error")));
   const [email, setEmail] = useState("");
   const [sentAt, setSentAt] = useState<number | null>(null);

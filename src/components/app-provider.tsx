@@ -11,6 +11,8 @@ import { Failure, toFailure } from "@/lib/ui/failures";
 import { NO_FILTERS, type WardrobeFilters } from "@/lib/ui/filter";
 import { isWaitingForTags, replaceAll, upsert } from "@/lib/ui/garment-list";
 import { newId } from "@/lib/ui/new-id";
+import { createOutfitEngine, type Undo } from "@/lib/ui/outfit-engine";
+import { createSessionSet } from "@/lib/ui/session-set";
 import { createStore, type Store } from "@/lib/ui/store";
 import { createUploadEngine } from "@/lib/ui/upload-engine";
 
@@ -29,6 +31,7 @@ export interface Account {
 export interface Toast {
   id: number;
   text: string;
+  undo?: Undo;
 }
 
 const REFRESH_AFTER_MS = 5 * 60_000;
@@ -68,6 +71,22 @@ function createApp() {
     newId,
     onGarment: put,
   });
+
+  const outfits = createOutfitEngine({
+    api,
+    now: () => new Date(),
+    knownGarment: (id) => wardrobe.get().garments.find((garment) => garment.id === id),
+    say,
+    explained: createSessionSet("explained-outfits"),
+    // Leaving the page would lose photos that are not uploaded yet. The screens say so themselves then.
+    onSignedOut: () => {
+      if (!engine.hasUnsavedPhotos()) goToSignIn();
+    },
+  });
+
+  function say(text: string, undo?: Undo) {
+    toast.set({ id: ++toasts, text, undo });
+  }
 
   function put(garment: Garment) {
     if (deleted.has(garment.id)) return;
@@ -112,7 +131,9 @@ function createApp() {
     filters,
     toast,
     engine,
+    outfits,
     put,
+    say,
     load,
     loadAccount,
 
@@ -133,6 +154,7 @@ function createApp() {
       });
       deleted.add(id);
       engine.removeGarment(id);
+      outfits.removeGarment(id);
       const state = wardrobe.get();
       wardrobe.set({ ...state, garments: state.garments.filter((garment) => garment.id !== id) });
     },
@@ -143,10 +165,6 @@ function createApp() {
         loadedAt = Date.now();
         void load();
       }
-    },
-
-    say(text: string) {
-      toast.set({ id: ++toasts, text });
     },
 
     onVisible() {
@@ -214,6 +232,11 @@ export const useToast = () => useStore(useApp().toast);
 export function useQueue() {
   const { engine } = useApp();
   return useSyncExternalStore(engine.subscribe, engine.getState, engine.getInitialState);
+}
+
+export function useOutfits() {
+  const { outfits } = useApp();
+  return useSyncExternalStore(outfits.subscribe, outfits.getState, outfits.getInitialState);
 }
 
 export function useGarment(id: string): Garment | undefined {

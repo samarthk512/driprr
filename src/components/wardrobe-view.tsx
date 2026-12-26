@@ -10,10 +10,10 @@ import { countOf } from "@/lib/ui/labels";
 import { useApp, useFilters, useQueue, useWardrobe } from "./app-provider";
 import { Button, IconButton, LinkButton } from "./button";
 import { CategoryRail } from "./category-rail";
+import { EmptyWardrobe } from "./empty-wardrobe";
 import { FilterSheet } from "./filter-sheet";
 import { GarmentImage } from "./garment-image";
 import { GarmentTile } from "./garment-tile";
-import { HangerRail } from "./hanger-rail";
 import { ChevronRightIcon, CloseIcon, FilterIcon, PlusIcon, SearchIcon } from "./icons";
 import { QueueStrip } from "./queue-strip";
 
@@ -37,7 +37,14 @@ export function WardrobeView() {
       </div>
     );
   }
-  if (garments.length === 0) return <EmptyWardrobe />;
+  if (garments.length === 0) {
+    return (
+      <EmptyWardrobe>
+        Photograph one item per picture, laid flat or on a hanger. Colour, type and style are filled in for you, and you
+        correct anything that is wrong.
+      </EmptyWardrobe>
+    );
+  }
   return <Wardrobe garments={garments} />;
 }
 
@@ -100,7 +107,7 @@ function Wardrobe({ garments }: { garments: readonly Garment[] }) {
       </p>
 
       {shown.length > 0 ? (
-        <ul className={`${GRID} mt-5 pb-32 sm:pb-20`}>
+        <ul className={`${GRID} mt-5 pb-40 sm:pb-20`}>
           {shown.map((garment, index) => (
             <li key={garment.id}>
               <GarmentTile garment={garment} queued={queued.get(garment.id)} eager={index < 6} />
@@ -159,38 +166,14 @@ function ReviewLink({ garments }: { garments: readonly Garment[] }) {
   );
 }
 
-/** On phones the main action sits under the thumb. Larger screens have it in the header. */
+/** On phones the main action sits under the thumb, above the tab bar. Larger screens have it in the header. */
 function AddBar() {
   return (
-    <div className="pb-safe fixed inset-x-0 bottom-0 z-10 bg-linear-to-t from-page from-60% to-transparent px-4 pt-8 sm:hidden">
-      <LinkButton href="/wardrobe/add" className="w-full shadow-lg">
+    <div className="bottom-[calc(3.5rem+env(safe-area-inset-bottom))] pointer-events-none fixed inset-x-0 z-10 flex justify-end p-4 sm:hidden">
+      <LinkButton href="/wardrobe/add" className="pointer-events-auto shadow-[0_4px_16px_rgb(0_0_0/.3)]">
         <PlusIcon />
         Add photos
       </LinkButton>
-    </div>
-  );
-}
-
-function EmptyWardrobe() {
-  return (
-    <div className="pb-16">
-      <div className="-mx-4 overflow-hidden text-control sm:-mx-6 lg:-mx-10">
-        <HangerRail className="mt-6 max-h-64 lg:mt-10" />
-      </div>
-      <div className="mx-auto mt-6 max-w-md sm:mt-12">
-        <h1 className="type-wide text-[2rem]">Hang something up</h1>
-        <p className="mt-3 text-muted">
-          Photograph one item per picture, laid flat or on a hanger. Colour, type and style are filled in for you, and you
-          correct anything that is wrong.
-        </p>
-        <LinkButton href="/wardrobe/add" className="mt-7 w-full sm:w-auto">
-          <PlusIcon />
-          Add photos
-        </LinkButton>
-      </div>
-      <div className="mx-auto mt-6 max-w-md empty:hidden">
-        <QueueStrip />
-      </div>
     </div>
   );
 }
