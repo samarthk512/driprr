@@ -4,7 +4,7 @@ import {
 import { chooseAccessory } from "./accessories";
 import type { Placed } from "./colour";
 import { describeBroken } from "./compromises";
-import { SEARCH } from "./config";
+import { REPEATED, SEARCH } from "./config";
 import { freshness, keyOf, liking } from "./learning";
 import { fitsSlot, type Piece } from "./piece";
 import { reasonsFor } from "./reasons";
@@ -144,6 +144,15 @@ export function difference(a: Look, b: Look): number {
     + changed(a.footwear, b.footwear, SEARCH.slotDifference.footwear);
 }
 
+/** Three outfits with the same jacket are one idea, not three. */
+function sharedWith(look: Look, chosen: readonly Look[]): number {
+  let sum = 0;
+  for (const other of chosen) {
+    for (const slot of SLOTS) if (look[slot] && look[slot] === other[slot]) sum += REPEATED[slot];
+  }
+  return sum;
+}
+
 /** Outfits to leave out. A shown outfit with another belt is still the same outfit, so accessories do not count. */
 function excludedLooks(context: Context): { keys: Set<string>; looks: Look[] } {
   const keys = new Set<string>();
@@ -195,11 +204,13 @@ export function suggest(input: StylistInput, count = 3): StylistResult {
     return { look, assessment: assess(context, placedOf(look)) };
   });
 
-  const pick = (pool: Candidate[], others: readonly Look[], apart: number) => {
+  const pick = (pool: Candidate[], others: readonly Look[], apart: number, repeats: (look: Look) => number = () => 0) => {
     let best: Candidate | null = null;
+    let ranked: Assessment | null = null;
     for (const candidate of pool) {
-      if (best && order(best.assessment, candidate.assessment) <= 0) continue;
-      if (others.every((look) => difference(look, candidate.look) >= apart)) best = candidate;
+      const assessment = { ...candidate.assessment, total: candidate.assessment.total - repeats(candidate.look) };
+      if (ranked && order(ranked, assessment) <= 0) continue;
+      if (others.every((look) => difference(look, candidate.look) >= apart)) [best, ranked] = [candidate, assessment];
     }
     return best;
   };
@@ -211,22 +222,27 @@ export function suggest(input: StylistInput, count = 3): StylistResult {
   for (const apart of [...SEARCH.difference, 0]) first ??= pick(soundest, excluded.looks, apart);
   if (!first) return { ok: true, outfits: [] };
 
+  const finished = ({ look }: Candidate) => {
+    const placed = placedOf(look);
+    return finish(context, placed, toItems(placed));
+  };
   const chosen = [first];
   // Another garment that is just as wrong for the occasion is no alternative.
   const wrong = new Set(first.assessment.broken.flatMap((b) => (b.rule === "unsuitable" ? [b.piece.id] : [])));
-  const good = candidates.filter(({ assessment }) => assessment.broken.every((b) => b.rule !== "unsuitable" || wrong.has(b.piece.id)) && assessment.score >= first.assessment.score - SEARCH.worse
+  let good = candidates.filter(({ assessment }) => assessment.broken.every((b) => b.rule !== "unsuitable" || wrong.has(b.piece.id)) && assessment.score >= first.assessment.score - SEARCH.worse
     && assessment.severity <= first.assessment.severity + SEARCH.extraSeverity);
   while (chosen.length < count) {
     const looks = chosen.map((c) => c.look);
     let next: Candidate | null = null;
-    for (const apart of SEARCH.difference) next ??= pick(good, looks, apart);
+    for (const apart of SEARCH.difference) next ??= pick(good, looks, apart, (look) => sharedWith(look, looks));
     if (!next) break;
-    chosen.push(next);
+    const candidate = next;
+    const { reasons, compromises } = finished(next);
+    // With nothing to say for it, an outfit is a leftover and not an alternative.
+    if (reasons.length === 0 && compromises.length === 0) good = good.filter((other) => other !== candidate);
+    else chosen.push(next);
   }
-  const outfits = chosen.map(({ look }) => {
-    const placed = placedOf(look);
-    return finish(context, placed, toItems(placed));
-  });
+  const outfits = chosen.map(finished);
   // Best first. The recommendation stays on top, the alternatives follow by score.
   const [recommended, ...alternatives] = outfits;
   return { ok: true, outfits: [recommended, ...alternatives.sort((a, b) => b.score - a.score)] };

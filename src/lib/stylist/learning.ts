@@ -1,5 +1,5 @@
 import type { FeedbackSignal, StylistInput } from "@/lib/domain/outfit";
-import { LIKING, PREFERENCE, ROTATION } from "./config";
+import { LIKING, OVEREXPOSED, PREFERENCE, ROTATION } from "./config";
 import type { Placed } from "./colour";
 import type { Piece } from "./piece";
 
@@ -14,6 +14,8 @@ export interface Learned {
   /** 0..1 per outfit key the user disliked. */
   dislikedTogether: ReadonlyMap<string, number>;
   likes: { items: Map<string, number>; colours: Map<string, number>; kinds: Map<string, number>; tags: Map<string, number> };
+  /** 0..1 per garment: how much the last few days of suggestions leaned on it. */
+  exposure: ReadonlyMap<string, number>;
   /** Added to the formality an occasion aims for. */
   formalityShift: number;
   /** Degrees the user runs warm (positive) or cold (negative). */
@@ -41,6 +43,12 @@ export function learn(input: StylistInput, pieces: ReadonlyMap<string, Piece>): 
     for (const id of wear.item_ids) closest(lastWorn, id, days);
     closest(lastWornTogether, keyOf(wear.item_ids), days);
   }
+
+  const times = new Map<string, number>();
+  for (const { item_ids, day } of input.shown ?? []) {
+    for (const id of item_ids) add(times, id, OVEREXPOSED.fade ** daysSince(day, input.day));
+  }
+  const exposure = new Map([...times].map(([id, count]) => [id, count / (count + OVEREXPOSED.halfAt)]));
 
   const rejected = new Map<string, number>();
   const dislikedTogether = new Map<string, number>();
@@ -85,7 +93,7 @@ export function learn(input: StylistInput, pieces: ReadonlyMap<string, Piece>): 
     }
   }
   return {
-    lastWorn, lastWornTogether, rejected, dislikedTogether, likes,
+    lastWorn, lastWornTogether, exposure, rejected, dislikedTogether, likes,
     formalityShift: clamp(formalityShift, PREFERENCE.formalityMax),
     comfortShift: clamp(comfortShift, PREFERENCE.comfortMax),
   };
@@ -114,6 +122,12 @@ export function rotationScore(placed: readonly Placed[], key: string, learned: L
   const together = learned.lastWornTogether.get(key);
   const repeated = together === undefined ? 0 : ROTATION.combination * 0.5 ** (together / ROTATION.combinationHalfLife);
   return Math.max(0, score - repeated);
+}
+
+/** Taken off the total so that the same few favourites do not fill every outfit. */
+export function overexposed(placed: readonly Placed[], learned: Learned): number {
+  if (learned.exposure.size === 0) return 0;
+  return placed.reduce((sum, { slot, piece }) => sum + OVEREXPOSED.most[slot] * (learned.exposure.get(piece.id) ?? 0), 0);
 }
 
 export function freshness(piece: Piece, slot: Placed["slot"], learned: Learned): number {

@@ -9,7 +9,7 @@ export function garment(id: string, name: string | null, subcategory: string | n
   const category = (Object.keys(SUBCATEGORIES) as (keyof typeof SUBCATEGORIES)[])
     .find((c) => (SUBCATEGORIES[c] as readonly string[]).includes(subcategory ?? "") && subcategory !== "other") ?? null;
   return {
-    id, name, category, subcategory, main_colour, secondary_colours: [], pattern: "plain", material: null, fit: null,
+    id, name, product: null, category, subcategory, main_colour, secondary_colours: [], pattern: "plain", material: null, fit: null,
     style_tags: [], seasons: [], warmth: null, formality: null, availability: "available", processing_status: "ready", ...extra,
   };
 }
@@ -30,6 +30,29 @@ export const minimal: StylistItem[] = [
   garment("m6", "Beige chinos", "chinos", "beige", { warmth: "medium", ...smart }),
   garment("m7", "White trainers", "trainers", "white", { ...casual }),
   garment("m8", "Navy jacket", "jacket", "navy", { warmth: "medium", ...casual }),
+];
+
+const street = { style_tags: ["streetwear"], ...casual };
+/** Bold jackets, graphic tops and four pairs of trainers: plenty to rotate, and hardly anything plain. */
+export const streetwear: StylistItem[] = [
+  garment("s01", "White graphic t-shirt", "t-shirt", "white", { ...light, ...street, pattern: "graphic" }),
+  garment("s02", "Black graphic t-shirt", "t-shirt", "black", { ...light, ...street, pattern: "graphic" }),
+  garment("s03", "Red striped t-shirt", "t-shirt", "red", { ...light, ...street, pattern: "striped" }),
+  garment("s04", "Navy quarter-zip sweatshirt", "sweatshirt", "navy", { warmth: "medium", ...smart, style_tags: ["smart casual"] }),
+  garment("s05", "Black zip hoodie", "hoodie", "black", { warmth: "medium", ...sporty }),
+  garment("s06", "Grey camouflage hoodie", "hoodie", "grey", { ...heavy, ...street, pattern: "camouflage" }),
+  garment("s07", "Blue faded jeans", "jeans", "blue", { warmth: "medium", ...street, fit: "relaxed" }),
+  garment("s08", "Blue paint splatter jeans", "jeans", "blue", { warmth: "medium", ...street, pattern: "printed" }),
+  garment("s09", "Black technical trousers", "trousers", "black", { warmth: "medium", ...casual }),
+  garment("s10", "Air Jordan 1 High", "trainers", "white", { ...casual, product: "Air Jordan 1 High", secondary_colours: ["black"], material: "leather", style_tags: ["streetwear", "sporty"] }),
+  garment("s11", "Black mesh trainers", "trainers", "black", { ...street }),
+  garment("s12", "Navy suede trainers", "trainers", "navy", { ...smart, material: "suede" }),
+  garment("s13", "Brown high trainers", "trainers", "brown", { ...street }),
+  garment("s14", "Burgundy leather jacket", "leather jacket", "burgundy", { warmth: "medium", ...street }),
+  garment("s15", "Black fur puffer jacket", "puffer", "black", { ...heavy, ...street }),
+  garment("s16", "Black quilted puffer jacket", "puffer", "black", { ...heavy, ...casual }),
+  garment("s17", "Blue track jacket", "jacket", "blue", { warmth: "medium", ...casual, style_tags: ["sporty", "streetwear"] }),
+  garment("s18", "Black hooded jacket", "jacket", "black", { warmth: "medium", ...street }),
 ];
 
 export const typical: StylistItem[] = [
@@ -128,7 +151,7 @@ export const allBlack: StylistItem[] = [
   garment("b15", "Black beanie", "hat", "black", { warmth: "medium" }),
 ];
 
-export const wardrobes = { minimal, typical, smartHeavy, allBlack } as const;
+export const wardrobes = { minimal, typical, smartHeavy, allBlack, streetwear } as const;
 
 function forecast(feels: [number, number], more: Partial<WeatherSummary> = {}): WeatherSummary {
   return {

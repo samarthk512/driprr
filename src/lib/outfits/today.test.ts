@@ -86,7 +86,7 @@ describe("planToday", () => {
   });
 
   it("gives the engine the history", async () => {
-    store.history = { wears: [{ item_ids: ["shirt"], day: "2026-12-20" }], feedback: [] };
+    store.history = { wears: [{ item_ids: ["shirt"], day: "2026-12-20" }], feedback: [], shown: [] };
     await plan();
     expect(lastInput()).toMatchObject({ day: DAY, occasion: "casual", weather: mild, wears: store.history.wears });
   });

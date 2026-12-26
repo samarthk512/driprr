@@ -6,13 +6,17 @@ import {
 
 /** Fields the AI may suggest and the user may edit. `null` always means "not known". */
 export const ATTRIBUTE_FIELDS = [
-  "name", "category", "subcategory", "main_colour", "secondary_colours", "pattern",
+  "name", "brand", "product", "colourway", "category", "subcategory", "main_colour", "secondary_colours", "pattern",
   "material", "fit", "style_tags", "seasons", "warmth", "formality",
 ] as const;
 export type AttributeField = (typeof ATTRIBUTE_FIELDS)[number];
 
 export const attributesSchema = z.object({
   name: z.string().trim().min(1).max(80).nullable(),
+  /** Only when recognised. Plain clothes have none of the three. */
+  brand: z.string().trim().min(1).max(40).nullable(),
+  product: z.string().trim().min(1).max(60).nullable(),
+  colourway: z.string().trim().min(1).max(60).nullable(),
   category: z.enum(CATEGORIES).nullable(),
   subcategory: z.string().trim().min(1).max(40).nullable(),
   main_colour: z.enum(COLOURS).nullable(),
@@ -45,6 +49,9 @@ export const garmentPatchSchema = attributesSchema
   .strict();
 export type GarmentPatch = z.infer<typeof garmentPatchSchema>;
 
+/** Goes up when tagging learns something new. Garments tagged by an older version are looked at once more. */
+export const TAGGING_VERSION = 2;
+
 /** What the AI said, kept apart from the effective values and never overwritten by user edits. */
 export const aiResultSchema = z.object({
   is_garment: z.boolean(),
@@ -54,6 +61,8 @@ export const aiResultSchema = z.object({
   /** 0..1 per field. Missing means the AI gave no value. */
   confidence: z.partialRecord(z.enum(ATTRIBUTE_FIELDS), z.number().min(0).max(1)),
   model: z.string(),
+  /** TAGGING_VERSION at the time. Missing means 1. */
+  version: z.number().int().optional(),
   tagged_at: z.string(),
 });
 export type AiResult = z.infer<typeof aiResultSchema>;

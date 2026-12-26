@@ -8,6 +8,9 @@ export function sentenceCase(value: string): string {
 
 export const FIELD_LABELS: Record<AttributeField, string> = {
   name: "Name",
+  brand: "Brand",
+  product: "Product",
+  colourway: "Colourway",
   category: "Category",
   subcategory: "Type",
   main_colour: "Main colour",

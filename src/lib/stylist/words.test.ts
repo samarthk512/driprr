@@ -10,6 +10,11 @@ const piece = (name: string | null, kind: string | null, colour: StylistItem["ma
 };
 
 describe("mention", () => {
+  it("treats a product name as a proper noun", () => {
+    const shoes = garment("x", "Nike Air Max Plus Black", "trainers", "black", { product: "Air Max Plus Black" });
+    expect(mention(toPiece(shoes, 0)!)).toEqual({ text: "Nike Air Max Plus Black", plural: false });
+  });
+
   it.each([
     ["Navy checked shirt", "shirt", "navy checked shirt", false],
     ["White T-shirt", "t-shirt", "white t-shirt", false],

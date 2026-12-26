@@ -31,6 +31,7 @@ export interface Piece {
 const MID_KINDS: readonly (Kind | null)[] = ["hoodie", "sweatshirt", "jumper", "cardigan"];
 /** Of those, the ones people also wear as their only top. */
 const EITHER: readonly (Kind | null)[] = ["hoodie", "sweatshirt", "jumper"];
+const EVERYDAY_STYLES = ["streetwear", "vintage", "classic", "smart casual", "minimal"];
 const STATED_LEVEL = { casual: 1, "smart casual": 2, formal: 3 } as const;
 
 export function kindOf(item: StylistItem): Kind | null {
@@ -57,13 +58,13 @@ export function fitsSlot(piece: Piece, slot: Slot): boolean {
 export const isUsable = (item: StylistItem): boolean =>
   item.processing_status === "ready" && item.availability === "available" && item.category !== null;
 
-function formalityOf(item: StylistItem, kind: Kind | null): number | null {
+function formalityOf(item: StylistItem, kind: Kind | null, sporty: boolean): number | null {
   const usual = kind ? KIND_FORMALITY[kind] ?? null : null;
   const stated = item.formality ? STATED_LEVEL[item.formality] : null;
   if (usual === null && stated === null) return null;
   let level = usual === null ? stated! : stated === null ? usual : (usual + stated) / 2;
   if (item.pattern === "graphic" || item.pattern === "camouflage") level -= 0.3;
-  if (item.style_tags.includes("sporty")) level -= 0.4;
+  if (sporty) level -= 0.4;
   return Math.max(0, level);
 }
 
@@ -75,13 +76,16 @@ export function toPiece(item: StylistItem, index: number): Piece | null {
   const tailored = /\b(denim|linen|chino|tailored|cargo|corduroy|tweed)\b/.test(words) || item.formality === "smart casual"
     || item.formality === "formal";
   const sportyWords = /\b(gym|running|training|sports?|track|football|tennis|cycling)\b/.test(words);
-  const sporty = item.style_tags.includes("sporty") || (sportyWords && !tailored) ? true
+  // "Sporty" next to one of these describes a look, not sports gear: Air Jordans and track tops are street clothes.
+  const everyday = item.style_tags.some((tag) => EVERYDAY_STYLES.includes(tag));
+  const sporty = item.style_tags.includes("sporty") && everyday ? null
+    : item.style_tags.includes("sporty") || (sportyWords && !tailored) ? true
     : tailored || item.style_tags.length > 0 ? false : null;
   const suede = /\bsuede|\bnubuck/.test(words);
   const waterproof = /\b(waterproof|water-?resistant|rain|anorak|cagoule|parka|gore-?tex|shell)\b/.test(words);
   return {
     item, id: item.id, index, kind, home, sporty, tailored, suede,
-    formality: formalityOf(item, kind),
+    formality: formalityOf(item, kind, sporty === true),
     denim: kind === "jeans" || kind === "denim jacket" || /\bdenim\b/.test(words),
     special: /\b(swim\w*|board ?shorts|py?jamas?|dressing gown)\b/.test(words),
     suit: /\b(suit|tuxedo|dinner jacket)\b/.test(words),

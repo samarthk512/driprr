@@ -24,6 +24,11 @@ import type { DraftState } from "./use-draft";
 
 const MAX_SECONDARY_COLOURS = 5;
 const MAX_TAGS = 10;
+const PRODUCT_HINTS = {
+  brand: "Leave it empty if there is none.",
+  product: "The maker's name for it, such as Air Jordan 1 High.",
+  colourway: "The name of the colours, such as Pine Green.",
+};
 
 /**
  * Attributes as a list of answers. Tapping one opens its choices in place, one at a time,
@@ -133,12 +138,15 @@ function ColourDots({ value }: { value: Draft[AttributeField] }) {
   );
 }
 
+/** Names keep the spelling they came with. */
+const AS_WRITTEN: readonly AttributeField[] = ["name", "brand", "product", "colourway"];
+
 /** An empty list that the user or a sure AI left empty means "none". Any other gap is simply not known. */
 function displayValue(field: AttributeField, draft: Draft, settled: boolean): string {
   const value = draft[field];
   if (Array.isArray(value)) return value.length === 0 && settled ? "None" : formatList(value);
   if (value === null) return NOT_KNOWN;
-  return field === "name" ? value : sentenceCase(value);
+  return AS_WRITTEN.includes(field) ? value : sentenceCase(value);
 }
 
 /** The choices for one attribute, without the row around them. */
@@ -183,6 +191,19 @@ export function Choices({ field, state, onDone }: { field: AttributeField; state
           value={draft.material}
           maxLength={40}
           onSave={(value) => set("material", value)}
+          onDone={onDone}
+        />
+      );
+    case "brand":
+    case "product":
+    case "colourway":
+      return (
+        <TextChoice
+          label={FIELD_LABELS[field]}
+          hint={PRODUCT_HINTS[field]}
+          value={draft[field]}
+          maxLength={field === "brand" ? 40 : 60}
+          onSave={(value) => set(field, value)}
           onDone={onDone}
         />
       );

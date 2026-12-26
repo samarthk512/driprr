@@ -1,4 +1,4 @@
-import type { Garment } from "@/lib/domain/garment";
+import { TAGGING_VERSION, type Garment } from "@/lib/domain/garment";
 
 const RENEW_BEFORE_MS = 5 * 60_000;
 
@@ -52,6 +52,12 @@ export function upsert(current: readonly Garment[], next: Garment, now: number):
  */
 export function isWaitingForTags(garment: Garment): boolean {
   return garment.processing_status === "uploaded" || garment.processing_status === "processing";
+}
+
+/** Tagged before the app could recognise products. These get a second look on their own. */
+export function deservesSecondLook(garment: Garment): boolean {
+  return (garment.processing_status === "ready" || garment.processing_status === "needs_review")
+    && garment.ai_result !== null && (garment.ai_result.version ?? 1) < TAGGING_VERSION;
 }
 
 /** Oldest first, so photos tagged while the user is reviewing join the end of the line. */

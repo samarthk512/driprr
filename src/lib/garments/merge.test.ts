@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { garmentPatchSchema, type AiResult, type GarmentAttributes, type GarmentPatch } from "@/lib/domain/garment";
+import { garmentPatchSchema, TAGGING_VERSION, type AiResult, type GarmentAttributes, type GarmentPatch } from "@/lib/domain/garment";
 import { garmentRow } from "./fake-supabase";
 import { buildPatchUpdate, buildTaggingUpdate, mergeAiAttributes, statusAfterFailure } from "./merge";
 
 const ai: GarmentAttributes = {
-  name: "Navy shirt", category: "top", subcategory: "shirt", main_colour: "navy", secondary_colours: ["white"],
+  name: "Navy shirt", brand: null, product: null, colourway: null, category: "top", subcategory: "shirt", main_colour: "navy", secondary_colours: ["white"],
   pattern: "plain", material: null, fit: "slim", style_tags: ["classic"], seasons: ["summer"], warmth: "light", formality: "formal",
 };
 const result: AiResult = { is_garment: true, multiple_garments: false, attributes: ai, confidence: {}, model: "m", tagged_at: "t" };
@@ -91,6 +91,30 @@ describe("status after tagging", () => {
     expect(nothing.processing_status).toBe("failed");
     expect(nothing.processing_error).toMatch(/couldn't find a garment/);
     expect(nothing).not.toHaveProperty("name");
+  });
+
+  describe("a second look at a garment already in the wardrobe", () => {
+    const row = garmentRow({
+      processing_status: "processing", name: "White trainers", category: "footwear", subcategory: "trainers", fit: null,
+      user_confirmed_fields: ["fit"], ai_result: { ...result, attributes: ai },
+    });
+
+    it("improves it without asking for another review, and leaves corrections alone", () => {
+      const better = { ...ai, name: "Air Jordan 1 High", product: "Air Jordan 1 High", category: "footwear" as const, subcategory: "trainers" };
+      const update = buildTaggingUpdate(row, { ...result, attributes: better }, true);
+      expect(update).toMatchObject({ processing_status: "ready", name: "Air Jordan 1 High", product: "Air Jordan 1 High" });
+      expect(update).not.toHaveProperty("fit");
+    });
+
+    it("never takes away its name or category", () => {
+      const update = buildTaggingUpdate(row, { ...result, attributes: { ...ai, name: null, category: null, subcategory: null } }, true);
+      for (const field of ["name", "category", "subcategory"]) expect(update).not.toHaveProperty(field);
+    });
+
+    it("keeps everything when the AI sees no garment this time, and does not try for ever", () => {
+      const update = buildTaggingUpdate(row, { ...result, is_garment: false }, true);
+      expect(update).toEqual({ processing_status: "ready", processing_error: null, ai_result: { ...row.ai_result, version: TAGGING_VERSION } });
+    });
   });
 
   it.each([

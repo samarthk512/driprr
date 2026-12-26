@@ -39,10 +39,13 @@ export interface WeatherSummary {
 // ---------------------------------------------------------------- engine: src/lib/stylist (pure, no I/O)
 
 export type StylistItem = Pick<GarmentRow,
-  "id" | "name" | "category" | "subcategory" | "main_colour" | "secondary_colours" | "pattern" | "material" | "fit"
+  "id" | "name" | "product" | "category" | "subcategory" | "main_colour" | "secondary_colours" | "pattern" | "material" | "fit"
   | "style_tags" | "seasons" | "warmth" | "formality" | "availability" | "processing_status">;
 
 export type OutfitItems = Partial<Record<Slot, string>>;
+
+/** An outfit the app suggested, worn or not. */
+export interface Shown { item_ids: string[]; day: string }
 
 export interface Wear { item_ids: string[]; day: string }
 
@@ -68,6 +71,8 @@ export interface StylistInput {
   day: string;
   wears: Wear[];
   feedback: FeedbackSignal[];
+  /** Suggestions of the last few days, so the same favourites do not turn up in every outfit. */
+  shown?: Shown[];
   /** Outfit keys (see outfitKey) not to offer again. */
   exclude?: string[];
 }

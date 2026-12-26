@@ -39,12 +39,15 @@ export interface Mention { text: string; plural: boolean }
 
 /** How a sentence refers to a garment, without "the": "navy jumper", "beige chinos". */
 export function mention(piece: Piece): Mention {
-  const { name, main_colour } = piece.item;
-  const called = name ? inSentence(name) : "";
+  const { name, product, main_colour } = piece.item;
+  // A product name is a proper noun: "Nike Dunk Low" stays as it is.
+  const called = name ? (product ? name.trim() : inSentence(name)) : "";
   const useName = called.length > 0 && called.length <= REASONS.longName;
   const type = piece.kind ?? TYPELESS[piece.home];
   const colour = main_colour && main_colour !== "multicolour" ? `${main_colour} ` : "";
   const text = useName ? called : `${colour}${type}`;
+  // "The Air Jordan 1 High goes with": one model, although it is a pair.
+  if (useName && product) return { text, plural: false };
   return { text, plural: isPlural(text, useName ? piece.kind : type) };
 }
 

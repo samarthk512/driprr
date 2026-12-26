@@ -27,6 +27,9 @@ function normalised(draft: Draft): Draft {
   return {
     ...draft,
     name: tidy(draft.name),
+    brand: tidy(draft.brand),
+    product: tidy(draft.product),
+    colourway: tidy(draft.colourway),
     subcategory: tidy(draft.subcategory),
     material: tidy(draft.material),
     style_tags: [...new Set(draft.style_tags.map((tag) => tag.trim()).filter(Boolean))],
@@ -60,8 +63,9 @@ export function missingRequired(draft: Draft): ("name" | "category")[] {
 
 const isEmpty = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0);
 
-/** Blank is a normal, honest answer here: a photo rarely shows the fabric, and shoes have no fit. */
-const MAY_BE_BLANK: readonly AttributeField[] = ["material", "fit", "style_tags", "secondary_colours"];
+/** Blank is a normal, honest answer here: a photo rarely shows the fabric, plain clothes have no product, and shoes have no fit. */
+const MAY_BE_BLANK: readonly AttributeField[] = [
+  "brand", "product", "colourway", "material", "fit", "style_tags", "secondary_colours"];
 
 /** A field the AI was unsure about, or left empty when the wardrobe needs it, that the user has not dealt with yet. */
 export function needsCheck(garment: Garment, draft: Draft, field: AttributeField): boolean {

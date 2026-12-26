@@ -12,5 +12,5 @@ export function getVisionProvider(): VisionProvider {
   if (provider !== "gemini") throw new VisionUnavailable("VISION_PROVIDER must be gemini or mock");
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new VisionUnavailable("GEMINI_API_KEY is not set");
-  return new GeminiVisionProvider({ apiKey, model: process.env.GEMINI_MODEL || "gemini-flash-lite-latest" });
+  return new GeminiVisionProvider({ apiKey, model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite" });
 }

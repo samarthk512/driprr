@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { garmentPatchSchema, type AiResult } from "@/lib/domain/garment";
+import { ATTRIBUTE_FIELDS, garmentPatchSchema, type AiResult } from "@/lib/domain/garment";
 import { changedFields, draftFrom, isChanged, missingRequired, needsCheck, reviewOrder, setField } from "./draft";
 import { testGarment } from "./test-garment";
 
@@ -69,8 +69,8 @@ describe("needsCheck", () => {
   });
   it("puts doubtful fields first and keeps every field once", () => {
     const order = reviewOrder(garment);
-    expect(order).toHaveLength(12);
-    expect(new Set(order).size).toBe(12);
+    expect(order).toHaveLength(ATTRIBUTE_FIELDS.length);
+    expect(new Set(order).size).toBe(ATTRIBUTE_FIELDS.length);
     expect(order.indexOf("fit")).toBeLessThan(order.indexOf("name"));
   });
 });

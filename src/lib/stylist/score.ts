@@ -8,7 +8,7 @@ import {
   CLASH, DAILY_VARIATION, DISLIKED_COMBINATION_PENALTY, NEUTRAL, OCCASION, OCCASION_RULES, REJECTED_ITEM_PENALTY, WEATHER,
   WEATHER_TOUCHES, WEIGHTS,
 } from "./config";
-import { learn, preferenceScore, rejection, rotationScore, type Learned } from "./learning";
+import { learn, overexposed, preferenceScore, rejection, rotationScore, type Learned } from "./learning";
 import { isUsable, toPiece, type Piece } from "./piece";
 import { blazerIsDress, brokenRules, coldLimit, warmthOf, type Broken, type RuleContext, type Warmth } from "./rules";
 import { styleCoherence, styleMatch, tagMatch } from "./style";
@@ -217,6 +217,7 @@ export function assess(context: Context, placed: readonly Placed[], withKey = tr
   if (Math.min(style.worst, colour.worst) <= CLASH.below) total -= CLASH.penalty;
   const pushBack = rejection(placed, key, learned);
   total -= REJECTED_ITEM_PENALTY * pushBack.item + DISLIKED_COMBINATION_PENALTY * pushBack.combination;
+  total -= overexposed(placed, learned);
   let variation = 0;
   let varied = 0;
   for (const { slot, piece } of placed) {

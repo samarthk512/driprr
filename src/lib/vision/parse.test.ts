@@ -42,6 +42,29 @@ describe("parseAiResult", () => {
     expect(result.confidence).toEqual({ pattern: 0.4 });
   });
 
+  describe("exact products", () => {
+    const jordan = { name: "White leather trainers", brand: "Jordan", product: "Air Jordan 1 High", colourway: "Pine Green" };
+    const known = (changes: object, sure: object = {}) =>
+      parse({ ...jordan, ...changes }, { confidence: { ...confidence, brand: 0.95, product: 0.9, colourway: 0.8, ...sure } }).attributes;
+
+    it("names the garment after a product it is sure of, without saying the maker twice", () => {
+      expect(known({})).toMatchObject({ ...jordan, name: "Air Jordan 1 High" });
+      expect(known({ brand: "Nike", product: "Dunk Low" }).name).toBe("Nike Dunk Low");
+    });
+
+    it("keeps the description when only the maker is sure", () => {
+      expect(known({ brand: "Nike" }, { product: 0.5 })).toMatchObject({ name: "Nike white leather trainers", product: null, colourway: null });
+    });
+
+    it("claims nothing it is unsure of", () => {
+      const nothing = { name: "White leather trainers", brand: null, product: null, colourway: null };
+      expect(known({}, { brand: 0.4 })).toMatchObject(nothing);
+      expect(known({}, { brand: undefined })).toMatchObject(nothing);
+      expect(known({ brand: "Unbranded" })).toMatchObject(nothing);
+      expect(known({}, { colourway: 0.6 })).toMatchObject({ product: "Air Jordan 1 High", colourway: null });
+    });
+  });
+
   it("empties everything when there is no garment", () => {
     const result = parse({}, { is_garment: false, multiple_garments: true });
     expect(result).toMatchObject({ is_garment: false, multiple_garments: false, attributes: { name: null, seasons: [] }, confidence: {} });

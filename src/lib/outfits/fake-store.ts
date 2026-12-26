@@ -1,10 +1,10 @@
 import type { Garment, GarmentRow } from "@/lib/domain/garment";
 import {
-  outfitKey, SLOTS, type FeedbackSignal, type FeedbackType, type Outfit, type Place, type Slot, type StylistItem, type Wear,
+  outfitKey, SLOTS, type FeedbackType, type Outfit, type Place, type Slot, type StylistItem,
   type WeatherSummary,
 } from "@/lib/domain/outfit";
 import { garmentRow } from "@/lib/garments/fake-supabase";
-import type { OutfitRow, OutfitStore, PlanRow, PlanWrite } from "./store";
+import type { History, OutfitRow, OutfitStore, PlanRow, PlanWrite } from "./store";
 
 type StoredOutfit = Omit<OutfitRow, "outfit_items" | "outfit_wears"> & { slots: [Slot, string][] };
 
@@ -15,7 +15,7 @@ export class FakeStore implements OutfitStore {
   plans = new Map<string, PlanRow>();
   wears: { id: string; day: string }[] = [];
   feedback: { id: string; outfit: string; type: FeedbackType; item: string | null; day: string }[] = [];
-  history: { wears: Wear[]; feedback: FeedbackSignal[] } = { wears: [], feedback: [] };
+  history: History = { wears: [], feedback: [], shown: [] };
   place: Place | null = null;
   consent = true;
   quotaLeft = 10;

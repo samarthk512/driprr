@@ -55,7 +55,7 @@ All routes need a session and use the user's own Supabase client, never a servic
 | `PATCH /api/garments/[id]` | `GarmentPatch` | `{ garment }` |
 | `DELETE /api/garments/[id]` | none | 204, row and both images gone |
 | `PUT /api/garments/[id]/cutout` | multipart: `file` (webp or png with alpha) | `{ garment }` |
-| `POST /api/garments/[id]/tag` | none | `{ garment }` once tagging ends; status `needs_review` |
+| `POST /api/garments/[id]/tag` | none | `{ garment }` once tagging ends; status `needs_review`, or `ready` for a second look |
 | `POST /api/consent` | none | 204, sets `ai_consent_at` |
 
 Status codes: 401 `unauthenticated`; 404 `not_found` (also for another user's item); 400 `invalid_input`;
@@ -67,6 +67,10 @@ metadata dropped) and never trusts the declared type.
 
 Tagging rules:
 - A field in `user_confirmed_fields` is never changed by tagging.
+- `brand`, `product` and `colourway` are filled only when the AI is sure (`SURE` in `src/lib/vision/parse.ts`). A recognised
+  product becomes the garment's name.
+- Raise `TAGGING_VERSION` when a prompt change is worth a second look. The app then tags older garments again on the next
+  visit, within the daily limit. A garment that was `ready` stays `ready`.
 - AI values fill the effective columns; the raw answer goes in `ai_result`.
 - `material` stays null unless it is visually clear. Brand is never guessed.
 - `is_garment: false` ends as `failed` with a plain `processing_error`.
@@ -85,4 +89,4 @@ Tagging rules:
 ## Environment
 
 `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`
-(default `gemini-flash-lite-latest`), `VISION_PROVIDER` (`gemini` or `mock`), `AI_DAILY_LIMIT` (default 50).
+(default `gemini-3.5-flash-lite`), `VISION_PROVIDER` (`gemini` or `mock`), `AI_DAILY_LIMIT` (default 50).

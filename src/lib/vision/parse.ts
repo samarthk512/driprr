@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  ATTRIBUTE_FIELDS, aiResultSchema, isValidSubcategory,
+  ATTRIBUTE_FIELDS, TAGGING_VERSION, aiResultSchema, isValidSubcategory,
   type AiResult, type AttributeField, type GarmentAttributes,
 } from "@/lib/domain/garment";
 import {
@@ -17,12 +17,14 @@ const outlineSchema = z.object({
 });
 
 const EMPTY: GarmentAttributes = {
-  name: null, category: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null,
+  name: null, brand: null, product: null, colourway: null, category: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null,
   material: null, fit: null, style_tags: [], seasons: [], warmth: null, formality: null,
 };
 
 const SPELLINGS: Record<string, string> = { gray: "grey", multicolor: "multicolour", "multi-colour": "multicolour", fall: "autumn" };
-const NO_VALUE = new Set(["", "null", "none", "n/a", "unknown", "unsure", "unclear"]);
+const NO_VALUE = new Set(["", "null", "none", "n/a", "unknown", "unsure", "unclear", "unbranded", "generic", "no brand"]);
+/** A wrong product is worse than none, so these need more certainty than a colour does. */
+const SURE = { brand: 0.6, product: 0.7, colourway: 0.7 } as const;
 
 /** Reads the model's answer. Unusable values become null and lose their confidence. */
 export function parseAiResult(content: string, model: string, taggedAt: string): AiResult {
@@ -36,15 +38,17 @@ export function parseAiResult(content: string, model: string, taggedAt: string):
   if (!outline.success) throw new VisionBadResponse("The answer did not have the expected fields");
   const { is_garment, multiple_garments, attributes: raw, confidence } = outline.data;
 
-  const base = { is_garment, model, tagged_at: taggedAt };
+  const base = { is_garment, model, version: TAGGING_VERSION, tagged_at: taggedAt };
   if (!is_garment) return { ...base, multiple_garments: false, attributes: EMPTY, confidence: {} };
   if (!raw) throw new VisionBadResponse("The answer had no attributes");
 
   const category = oneOf(CATEGORIES, raw.category);
   const subcategory = text(raw.subcategory, 40)?.toLowerCase() ?? null;
   const main_colour = oneOf(COLOURS, raw.main_colour);
+  const identity = readIdentity(raw, confidence);
   const attributes: GarmentAttributes = {
-    name: text(raw.name, 80),
+    name: nameWith(identity, text(raw.name, 80)),
+    ...identity,
     category,
     subcategory: isValidSubcategory(category, subcategory) ? subcategory : null,
     main_colour,
@@ -87,6 +91,25 @@ function text(value: unknown, maxLength: number): string | null {
   const clean = value.replace(/\s+/g, " ").trim();
   if (NO_VALUE.has(clean.toLowerCase())) return null;
   return clean.slice(0, maxLength).trim();
+}
+
+type Identity = Pick<GarmentAttributes, "brand" | "product" | "colourway">;
+
+/** Each needs the one before it: a colourway of an unknown shoe, or a product without a maker, says nothing. */
+function readIdentity(raw: Record<string, unknown>, confidence: Record<string, unknown>): Identity {
+  const sure = (field: keyof Identity) => Number(confidence[field] ?? 0) >= SURE[field];
+  const brand = sure("brand") ? text(raw.brand, 40) : null;
+  const product = brand && sure("product") ? text(raw.product, 60) : null;
+  return { brand, product, colourway: product && sure("colourway") ? text(raw.colourway, 60) : null };
+}
+
+/** "Nike Air Force 1 Low" for a known product, "Nike black puffer jacket" when only the maker is known. */
+export function nameWith({ brand, product }: Identity, described: string | null): string | null {
+  if (!brand) return described;
+  const rest = product ?? (described && described.charAt(0).toLowerCase() + described.slice(1));
+  if (!rest) return null;
+  // "Jordan" + "Air Jordan 1 High" and "Levi's" + "Levi's 501" already hold the maker's name.
+  return (rest.toLowerCase().includes(brand.toLowerCase()) ? rest : `${brand} ${rest}`).slice(0, 80).trim();
 }
 
 function readConfidence(raw: Record<string, unknown>, attributes: GarmentAttributes): AiResult["confidence"] {

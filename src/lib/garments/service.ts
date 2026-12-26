@@ -244,7 +244,7 @@ export async function tagGarment(context: Context, id: string, options: TaggingO
   try {
     const row = await updateUnlessChanged(context, id, (current) => {
       if (!holdsClaim(current, claimed)) throw alreadyProcessing();
-      return buildTaggingUpdate(current, result);
+      return buildTaggingUpdate(current, result, before.processing_status === "ready");
     });
     return await toGarment(supabase, row);
   } catch (problem) {

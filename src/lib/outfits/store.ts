@@ -2,7 +2,7 @@ import "server-only";
 import type { GarmentRow } from "@/lib/domain/garment";
 import {
   SLOTS, type FeedbackSignal, type FeedbackType, type Occasion, type Outfit, type OutfitItems, type Place, type Slot,
-  type StylistItem, type SuggestedOutfit, type Wear, type WeatherSummary,
+  type StylistItem, type Shown, type SuggestedOutfit, type Wear, type WeatherSummary,
 } from "@/lib/domain/outfit";
 import { failed, toGarments, type Context } from "@/lib/garments/service";
 import { logFailure, notFound } from "@/lib/garments/errors";
@@ -11,13 +11,15 @@ import { addDays } from "@/lib/weather";
 const PAGE_SIZE = 1000;
 const WEAR_DAYS = 60;
 const FEEDBACK_DAYS = 90;
+const SHOWN_DAYS = 4;
+const SHOWN_MOST = 60;
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
 /** Another request got in between: a garment has just been deleted, or two plans waited for each other. */
 const RETRYABLE = [FOREIGN_KEY_VIOLATION, "40P01"];
 
 const OUTFIT = "*, outfit_items(slot, wardrobe_items(*)), outfit_wears(day)";
-const STYLIST_ITEM = "id, name, category, subcategory, main_colour, secondary_colours, pattern, material, fit, style_tags,"
+const STYLIST_ITEM = "id, name, product, category, subcategory, main_colour, secondary_colours, pattern, material, fit, style_tags,"
   + " seasons, warmth, formality, availability, processing_status";
 
 /** Row of public.outfits with its garments and the days it was worn. */
@@ -62,6 +64,8 @@ export interface PlanWrite {
   restart?: boolean;
 }
 
+export interface History { wears: Wear[]; feedback: FeedbackSignal[]; shown: Shown[] }
+
 /** Everything the outfit services read and write. An interface, so tests can use a fake. */
 export interface OutfitStore {
   loadPlan(day: string): Promise<PlanRow | null>;
@@ -71,7 +75,7 @@ export interface OutfitStore {
   loadOutfits(ids: string[]): Promise<OutfitRow[]>;
   listOutfits(view: "saved" | "worn"): Promise<OutfitRow[]>;
   loadStylistItems(): Promise<StylistItem[]>;
-  loadHistory(day: string): Promise<{ wears: Wear[]; feedback: FeedbackSignal[] }>;
+  loadHistory(day: string): Promise<History>;
   loadGarments(ids: string[]): Promise<Awaited<ReturnType<typeof toGarments>>>;
   present(rows: OutfitRow[]): Promise<Outfit[]>;
 
@@ -142,21 +146,26 @@ export class SupabaseOutfitStore implements OutfitStore {
       .eq("user_id", this.context.userId).order("created_at", { ascending: false }).order("id").range(from, to));
   }
 
-  async loadHistory(day: string): Promise<{ wears: Wear[]; feedback: FeedbackSignal[] }> {
+  async loadHistory(day: string): Promise<History> {
     // At most 1000 rows each. Newest first, so only the least important ones could ever be missing.
-    const [wears, feedback] = await Promise.all([
+    const [wears, feedback, shown] = await Promise.all([
       this.from("outfit_wears").select("day, outfits(outfit_items(item_id))")
         .eq("user_id", this.context.userId).gte("day", addDays(day, -WEAR_DAYS)).order("day", { ascending: false }),
       this.from("outfit_feedback").select("type, item_id, day, outfits(occasion, outfit_items(item_id))")
         .eq("user_id", this.context.userId).gte("day", addDays(day, -FEEDBACK_DAYS))
         .order("day", { ascending: false }).order("created_at", { ascending: false }),
+      this.from("outfits").select("created_at, outfit_items(item_id)")
+        .eq("user_id", this.context.userId).eq("source", "generated").gte("created_at", addDays(day, -SHOWN_DAYS))
+        .order("created_at", { ascending: false }).limit(SHOWN_MOST),
     ]);
     type Items = { outfit_items: { item_id: string }[] };
     const itemIds = (outfit: Items) => outfit.outfit_items.map(({ item_id }) => item_id);
     const wearRows = read<{ day: string; outfits: Items }[]>("load wears", wears as never) ?? [];
     const feedbackRows = read<(Pick<FeedbackSignal, "type" | "item_id" | "day"> & { outfits: Items & { occasion: Occasion } })[]>(
       "load feedback", feedback as never) ?? [];
+    const shownRows = read<(Items & { created_at: string })[]>("load suggestions", shown as never) ?? [];
     return {
+      shown: shownRows.map((row) => ({ day: row.created_at.slice(0, 10), item_ids: itemIds(row) })),
       wears: wearRows.map((row) => ({ day: row.day, item_ids: itemIds(row.outfits) })),
       feedback: feedbackRows.map(({ outfits, ...signal }) => ({
         ...signal, occasion: outfits.occasion, item_ids: itemIds(outfits),

@@ -9,7 +9,7 @@ import { api } from "@/lib/ui/api";
 import { createCutoutAttempts } from "@/lib/ui/cutout-attempts";
 import { Failure, toFailure } from "@/lib/ui/failures";
 import { NO_FILTERS, type WardrobeFilters } from "@/lib/ui/filter";
-import { isWaitingForTags, replaceAll, upsert } from "@/lib/ui/garment-list";
+import { deservesSecondLook, isWaitingForTags, replaceAll, upsert } from "@/lib/ui/garment-list";
 import { newId } from "@/lib/ui/new-id";
 import { createOutfitEngine, type Undo } from "@/lib/ui/outfit-engine";
 import { createSessionSet } from "@/lib/ui/session-set";
@@ -100,7 +100,7 @@ function createApp() {
       const garments = await api.listGarments();
       loadedAt = Date.now();
       wardrobe.set({ status: "ready", garments: replaceAll(wardrobe.get().garments, garments, loadedAt), error: null });
-      const waiting = garments.filter(isWaitingForTags);
+      const waiting = [...garments.filter(isWaitingForTags), ...garments.filter(deservesSecondLook)];
       if (waiting.length > 0) engine.pickUp(waiting);
       void engine.fillCutouts(garments);
     } catch (error) {

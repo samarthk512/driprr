@@ -26,6 +26,17 @@ export const CLASH = { below: 0.2, penalty: 0.12 } as const;
 /** Day-to-day variation. Only enough to reorder outfits that are about as good as each other. */
 export const DAILY_VARIATION = 0.03;
 
+/**
+ * Off the total for a garment the app keeps suggesting: the full amount for one that never leaves the screen, half after
+ * `halfAt` suggestions. Jackets and shoes count most, because few of them compete and one winner would take every outfit.
+ */
+export const OVEREXPOSED = {
+  most: { base: 0.05, mid: 0.05, outerwear: 0.075, bottom: 0.04, footwear: 0.065, accessory: 0 } as Record<Slot, number>,
+  halfAt: 3, /** What a suggestion still counts for a day later. */ fade: 0.6,
+} as const;
+/** Off an alternative for each garment it shares with an outfit already chosen. */
+export const REPEATED: Record<Slot, number> = { base: 0.03, mid: 0.03, outerwear: 0.05, bottom: 0.03, footwear: 0.05, accessory: 0 };
+
 // ---------------------------------------------------------------- warmth
 
 /** Rough insulation of a garment (clo): [light, medium, heavy]. An unknown warmth uses the middle one. */
@@ -291,7 +302,8 @@ export const COLOUR = {
   accents: [0.02, 0.05, -0.1, -0.22] as readonly number[],
   /** Everything one colour, black excepted. */
   uniform: -0.06, matchingSuit: 0.95,
-  patternOnPattern: 0.35, graphicWithPattern: 0.45, denimMatch: 0.2, denimClose: 0.45,
+  /** Low enough to count as a clash. */
+  patternOnPattern: 0.2, graphicWithPattern: 0.2, denimMatch: 0.2, denimClose: 0.45,
   sharedDetail: 0.03,
 } as const;
 

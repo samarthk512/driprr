@@ -129,7 +129,7 @@ export function garmentRow(values: Partial<GarmentRow> = {}): GarmentRow {
   const id = values.id ?? "22222222-2222-4222-8222-222222222222";
   return {
     id, user_id: USER_ID, client_upload_id: "33333333-3333-4333-8333-333333333333",
-    name: null, category: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null,
+    name: null, brand: null, product: null, colourway: null, category: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null,
     material: null, fit: null, style_tags: [], seasons: [], warmth: null, formality: null,
     availability: "available", notes: null, processing_status: "uploaded", processing_error: null,
     processing_started_at: null, original_path: `${USER_ID}/${id}/original.jpg`, cutout_path: null,

@@ -1,4 +1,4 @@
-import type { AiResult } from "@/lib/domain/garment";
+import { TAGGING_VERSION, type AiResult } from "@/lib/domain/garment";
 import type { VisionProvider } from "./types";
 
 /** Fixed answer for tests and offline development. The model name shows it is not a real result. */
@@ -9,6 +9,9 @@ export class MockVisionProvider implements VisionProvider {
       multiple_garments: false,
       attributes: {
         name: "Navy checked shirt",
+        brand: null,
+        product: null,
+        colourway: null,
         category: "top",
         subcategory: "shirt",
         main_colour: "navy",
@@ -26,6 +29,7 @@ export class MockVisionProvider implements VisionProvider {
         fit: 0.4, style_tags: 0.7, seasons: 0.65, warmth: 0.7, formality: 0.75,
       },
       model: "mock",
+      version: TAGGING_VERSION,
       tagged_at: new Date().toISOString(),
     };
   }

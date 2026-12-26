@@ -29,7 +29,7 @@ function randomItem(r: Random, id: string): StylistItem {
   const main_colour = r.maybe(r.one(COLOURS), 0.8);
   const known = r.one([0.2, 0.6, 1]);
   return {
-    id, category: r.maybe(category, 0.96), subcategory, main_colour,
+    id, product: null, category: r.maybe(category, 0.96), subcategory, main_colour,
     // No weather words in the names, so the weather check below only sees the engine's own.
     name: r.maybe(`${main_colour ?? "Plain"} ${category === "top" ? "top" : "thing"} ${id}`, 0.5),
     secondary_colours: r.next() < 0.3 ? [r.one(COLOURS)] : [], pattern: r.maybe(r.one(PATTERNS), known),
@@ -193,7 +193,7 @@ describe("any wardrobe", () => {
 
 describe("little is known", () => {
   const blank = (id: string, category: StylistItem["category"]): StylistItem => ({
-    id, category, name: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null, material: null, fit: null,
+    id, category, name: null, product: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null, material: null, fit: null,
     style_tags: [], seasons: [], warmth: null, formality: null, availability: "available", processing_status: "ready",
   });
 

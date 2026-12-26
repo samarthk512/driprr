@@ -20,7 +20,7 @@ export function getWriter(): Writer {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new VisionUnavailable("GEMINI_API_KEY is not set");
   const chat = new GeminiChat({
-    apiKey, model: process.env.GEMINI_MODEL || "gemini-flash-lite-latest",
+    apiKey, model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
     attemptTimeoutMs: ATTEMPT_TIMEOUT_MS, totalBudgetMs: TOTAL_BUDGET_MS,
   });
   return { write: async (facts) => (await chat.complete({ messages: buildMessages(facts) })).content };

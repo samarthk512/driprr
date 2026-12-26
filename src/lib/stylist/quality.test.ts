@@ -56,8 +56,8 @@ describe("suggestions people would wear", () => {
     expect(wellStocked.filter((c) => c.outfits.some((o) => o.compromises.length > 0)).map((c) => c.label)).toEqual([]);
   });
 
-  it("always has a reason to give", () => {
-    expect(all.filter((c) => c.outfits.some((o) => o.reasons.length === 0)).map((c) => c.label)).toEqual([]);
+  it("always has a reason to give, or says what is missing", () => {
+    expect(all.filter((c) => c.outfits.some((o) => o.reasons.length === 0 && o.compromises.length === 0)).map((c) => c.label)).toEqual([]);
   });
 
   it("offers clearly different alternatives where the wardrobe allows", () => {

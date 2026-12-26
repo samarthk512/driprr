@@ -40,6 +40,9 @@ function searchText(garment: Garment): string {
   return normalise(
     [
       garment.name,
+      garment.brand,
+      garment.product,
+      garment.colourway,
       garment.category,
       garment.subcategory,
       garment.main_colour,

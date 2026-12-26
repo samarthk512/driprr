@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admin, newEmail } from "../db/helpers";
+import { TAGGING_VERSION } from "@/lib/domain/garment";
 import { photo, removeEveryone, requestLink, shoot, signIn, watchOffSite } from "./helpers";
 
 test.afterAll(removeEveryone);
@@ -51,6 +52,22 @@ test("photos become tagged, reviewed garments that only their owner can see", as
   await expect.poll(() => tiles.evaluateAll((images) =>
     images.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
   await shoot(page, "5-wardrobe");
+
+  // Tagged before the app knew products: looked at again on the next visit, without a new review.
+  const older = await list();
+  const { data: before } = await admin.from("wardrobe_items").select("ai_result").eq("id", older[0].id).single();
+  await admin.from("wardrobe_items").update({
+    ai_result: { ...before!.ai_result, version: 1 }, name: "Air Jordan 1 High", brand: "Jordan", product: "Air Jordan 1 High",
+    colourway: "Pine Green", user_confirmed_fields: ["name", "brand", "product", "colourway"],
+  }).eq("id", older[0].id).throwOnError();
+  await page.reload();
+  await expect.poll(async () => (await list()).map((g: { processing_status: string; ai_result: { version: number } }) =>
+    `${g.processing_status} ${g.ai_result.version}`)).toEqual(Array(3).fill(`ready ${TAGGING_VERSION}`));
+  await page.goto(`/wardrobe/${older[0].id}`);
+  await expect(page.getByRole("heading", { name: "Air Jordan 1 High" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Colourway.*Pine Green/ })).toBeVisible();
+  await page.getByRole("button", { name: /Colourway/ }).scrollIntoViewIfNeeded();
+  await shoot(page, "7-product");
 
   // Someone else sees none of it.
   const stranger = await signIn(browser, first);
