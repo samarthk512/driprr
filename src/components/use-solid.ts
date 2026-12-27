@@ -17,16 +17,20 @@ const MAKING: Solid = { state: "making", url: null };
 /** The garment as a 3D file, made on this device from its photo. Free, and nothing leaves the phone. */
 export function useSolid(garment: Garment): Solid {
   // Signed addresses change every hour, the picture behind them does not.
-  const picture = (garment.cutout_url ?? garment.original_url)?.split("?")[0] ?? null;
-  const key = [picture, garment.category, garment.subcategory, garment.pattern, garment.material].join("|");
+  const [picture, back] = [garment.front_url ?? garment.cutout_url ?? garment.original_url, garment.back_url]
+    .map((url) => url?.split("?")[0] ?? null);
+  const key = [picture, back, garment.category, garment.subcategory, garment.pattern, garment.material].join("|");
   const [made, setMade] = useState<{ key: string; solid: Solid } | null>(null);
 
   const make = useEffectEvent(async (): Promise<Blob | null> => {
-    const { cutout_url, original_url, category, subcategory, pattern, material } = garment;
+    const { front_url, cutout_url, original_url, back_url, category, subcategory, pattern, material } = garment;
     // A rough outline is good enough here, although it was not for the wardrobe.
-    const cutout = cutout_url ? await load(cutout_url)
+    const ready = front_url ?? cutout_url;
+    // Without the back, the front still makes a model.
+    const back = back_url ? await load(back_url).catch(() => null) : null;
+    const cutout = ready ? await load(ready)
       : original_url ? await createCutout(await load(original_url), { evenIfDoubtful: true }) : null;
-    return cutout && makeSolid(cutout, { category, subcategory, pattern, material });
+    return cutout && makeSolid(cutout, { category, subcategory, pattern, material }, back);
   });
 
   useEffect(() => {

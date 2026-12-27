@@ -1,6 +1,7 @@
 import { fitWithin, toLuminance, type Size } from "@/lib/images/maths";
+import { boxOf, needsMirror } from "./align";
 import { writeGlb, type Picture } from "./glb";
-import { lookOf, type Kind } from "./look";
+import { lookOf, type Kind, type Look } from "./look";
 import { blendSides, clothColour, normalMap, softSides, spreadColour } from "./paint";
 import { buildMesh, cleanMask, foldsOf, inflate } from "./shape";
 
@@ -34,8 +35,33 @@ async function pictureOf(rgba: Uint8ClampedArray<ArrayBuffer>, size: Size, quali
   return { bytes: new Uint8Array(await blob.arrayBuffer()), mime: "image/jpeg" };
 }
 
-/** Turns a cutout into a 3D file: its outline inflated to the garment's usual thickness, dressed in its own photo. */
-export async function buildSolid(cutout: Blob, kind: Kind): Promise<Blob> {
+/** The back picture, stretched so that it lies on the front's outline. Null when either picture is empty. */
+async function backOnFront(cutout: Blob, front: Uint8ClampedArray, size: Size): Promise<Uint8ClampedArray | null> {
+  const image = await createImageBitmap(cutout);
+  try {
+    const small = fitWithin({ width: image.width, height: image.height }, BACK_MAX);
+    const from = boxOf(pixelsOf(image, small), small);
+    const to = boxOf(front, size);
+    if (!from || !to) return null;
+    const scale = image.width / small.width;
+    const place = (mirror: boolean) => {
+      const { context } = canvasOf(size);
+      if (mirror) context.setTransform(-1, 0, 0, 1, 2 * to.x + to.width, 0);
+      context.drawImage(image, from.x * scale, from.y * scale, from.width * scale, from.height * scale, to.x, to.y, to.width, to.height);
+      return context.getImageData(0, 0, size.width, size.height).data;
+    };
+    const [plain, mirrored] = [place(false), place(true)];
+    return needsMirror(front, plain, mirrored) ? mirrored : plain;
+  } finally {
+    image.close();
+  }
+}
+
+/**
+ * Turns a cutout into a 3D file: its outline inflated to the garment's usual thickness, dressed in its own photo.
+ * With a cutout of the back, the back shows that. Without, it is made up from the front.
+ */
+export async function buildSolid(cutout: Blob, kind: Kind, backCutout: Blob | null = null): Promise<Blob> {
   const image = await createImageBitmap(cutout);
   try {
     const look = lookOf(kind);
@@ -62,18 +88,31 @@ export async function buildSolid(cutout: Blob, kind: Kind): Promise<Blob> {
     const step = Math.max(frontSize.width, frontSize.height) / GRID;
     const detail = foldsOf(light, solid, frontSize, 1, Math.round(4 * step));
 
-    const backSize = fitWithin(frontSize, BACK_MAX);
+    const realBack = backCutout && (await backOnFront(backCutout, front, frontSize));
+    const backSize = realBack ? frontSize : fitWithin(frontSize, BACK_MAX);
     const back = pixelsOf(image, backSize);
     // Both pictures end in the same colours, so no seam shows where they meet.
     const sides = softSides(back, backSize, look.sides);
-    if (look.rear === "plain") paintPlain(back, backSize);
+    let backNormals: Picture | undefined;
+    if (realBack) {
+      const backLight = toLuminance(realBack);
+      const backSolid = Float32Array.from(backLight, (_, i) => realBack[i * 4 + 3] / 255);
+      const backDetail = foldsOf(backLight, backSolid, backSize, 1, Math.round(4 * step));
+      backNormals = await pictureOf(normalMap(backDetail, backSize, foldStrength(look)), backSize, 0.9);
+      // The two outlines never match exactly, so the back's colours run on to wherever the front ends.
+      const spread = spreadColour(realBack, backSize);
+      for (let i = 0; i < back.length; i += 4) for (let c = 0; c < 3; c++) back[i + c] = spread[i + c];
+    } else if (look.rear === "plain") {
+      paintPlain(back, backSize);
+    }
     blendSides(back, sides);
     blendSides(front, softSides(front, frontSize, look.sides));
 
     const file = writeGlb(mesh, {
       front: await pictureOf(spreadColour(front, frontSize), frontSize, 0.9),
       back: await pictureOf(spreadColour(back, backSize), backSize, 0.88),
-      normals: await pictureOf(normalMap(detail, frontSize, Math.min(1, look.relief * 60)), frontSize, 0.9),
+      normals: await pictureOf(normalMap(detail, frontSize, foldStrength(look)), frontSize, 0.9),
+      backNormals,
       roughness: look.roughness,
     });
     return new Blob([file], { type: "model/gltf-binary" });
@@ -81,6 +120,8 @@ export async function buildSolid(cutout: Blob, kind: Kind): Promise<Blob> {
     image.close();
   }
 }
+
+const foldStrength = (look: Look) => Math.min(1, look.relief * 60);
 
 function fitUvs(uvs: Float32Array, { width, height }: Size) {
   for (let i = 0; i < uvs.length; i += 2) {

@@ -5,7 +5,7 @@ import { MockVisionProvider } from "@/lib/vision/mock";
 import { VisionBadResponse, VisionRateLimited, VisionUnavailable, type VisionProvider } from "@/lib/vision/types";
 import { FakeSupabase, STALE, USER_ID, garmentRow } from "./fake-supabase";
 import {
-  createGarment, deleteGarment, getGarment, giveConsent, itemIdFor, listGarments, patchGarment, saveCutout, tagGarment,
+  createGarment, deleteGarment, getGarment, giveConsent, itemIdFor, listGarments, patchGarment, removeView, saveCutout, saveView, tagGarment,
 } from "./service";
 
 const UPLOAD_ID = "33333333-3333-4333-8333-333333333333";
@@ -172,6 +172,29 @@ describe("cutouts, deletion, lists and consent", () => {
     await deleteGarment(context, id);
     expect(db.items).toHaveLength(0);
     expect(db.files.size).toBe(0);
+  });
+
+  it("keeps one picture per side for the 3D model, each under a new name", async () => {
+    const id = addItem();
+    const first = await saveView(context, id, "back", await cutout());
+    expect(first).toMatchObject({ front_url: null, back_url: expect.stringMatching(/back-\w{8}\.webp/) });
+    expect(first).not.toHaveProperty("back_path");
+    const second = await saveView(context, id, "back", await cutout());
+    expect(second.back_url).not.toBe(first.back_url);
+    await saveView(context, id, "front", await cutout());
+    expect(db.files.size).toBe(3);
+    expect(await removeView(context, id, "back")).toMatchObject({ front_url: expect.any(String), back_url: null });
+    expect(db.files.size).toBe(2);
+    await expect(saveView(context, id, "original", await cutout())).rejects.toMatchObject({ code: "not_found" });
+    await deleteGarment(context, id);
+    expect(db.files.size).toBe(0);
+  });
+
+  it("leaves no 3D picture behind when saving the row fails", async () => {
+    const id = addItem();
+    db.failing.add("update");
+    await expect(saveView(context, id, "front", await cutout())).rejects.toMatchObject({ code: "internal" });
+    expect(db.files.size).toBe(1);
   });
 
   it("leaves no cutout behind when saving the row fails", async () => {

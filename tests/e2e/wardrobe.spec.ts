@@ -71,6 +71,25 @@ test("photos become tagged, reviewed garments that only their owner can see", as
   await expect(page.getByText("Loading 3D")).toHaveCount(0);
   await expect(page.getByText("3D could not be shown")).toHaveCount(0);
   await shoot(page, "6-solid");
+  // Pictures found online make it better. They are cut out here, saved, and used from then on.
+  expect(await page.getByRole("link", { name: "Search by name" }).getAttribute("href")).toContain("Air+Jordan+1+High");
+  const model = () => page.locator("model-viewer").getAttribute("src");
+  const guessed = await model();
+  await page.getByLabel("Choose picture: front").setInputFiles(photo("t-shirt.jpg"));
+  await expect(page.getByRole("img", { name: "Front, change it" })).toBeVisible({ timeout: 40_000 });
+  await page.getByLabel("Choose picture: back").setInputFiles(photo("trousers.jpg"));
+  await expect(page.getByRole("img", { name: "Back, change it" })).toBeVisible({ timeout: 40_000 });
+  await expect.poll(async () => (await page.locator("model-viewer").count()) === 1 && (await model()) !== guessed).toBe(true);
+  await expect(page.getByText("The depth is estimated")).toBeVisible();
+  await expect(page.getByText("Loading 3D")).toHaveCount(0);
+  await shoot(page, "6-pictures");
+  await page.getByRole("heading", { name: "Better 3D" }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Remove back" }).scrollIntoViewIfNeeded();
+  await shoot(page, "6-slots");
+  await page.getByRole("button", { name: "Remove back" }).click();
+  await expect(page.getByRole("img", { name: "Back, change it" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("img", { name: "Front, change it" })).toBeVisible();
   await page.getByRole("button", { name: "Show photo" }).click();
   await expect(page.getByRole("button", { name: "Show in 3D" })).toBeVisible();
   await page.getByRole("button", { name: /Colourway/ }).scrollIntoViewIfNeeded();

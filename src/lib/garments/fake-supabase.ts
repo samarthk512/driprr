@@ -132,7 +132,7 @@ export function garmentRow(values: Partial<GarmentRow> = {}): GarmentRow {
     name: null, brand: null, product: null, colourway: null, category: null, subcategory: null, main_colour: null, secondary_colours: [], pattern: null,
     material: null, fit: null, style_tags: [], seasons: [], warmth: null, formality: null,
     availability: "available", notes: null, processing_status: "uploaded", processing_error: null,
-    processing_started_at: null, original_path: `${USER_ID}/${id}/original.jpg`, cutout_path: null,
+    processing_started_at: null, original_path: `${USER_ID}/${id}/original.jpg`, cutout_path: null, front_path: null, back_path: null,
     ai_result: null, user_confirmed_fields: [], created_at: "t0", updated_at: "t0",
     ...values,
   };

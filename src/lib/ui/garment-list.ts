@@ -30,6 +30,8 @@ function mergeOne(current: Garment | undefined, next: Garment, now: number): Gar
     ...next,
     original_url: keepUrl(current.original_url, next.original_url, now),
     cutout_url: keepUrl(current.cutout_url, next.cutout_url, now),
+    front_url: keepUrl(current.front_url, next.front_url, now),
+    back_url: keepUrl(current.back_url, next.back_url, now),
   };
 }
 

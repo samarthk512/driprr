@@ -40,7 +40,8 @@ change `user_id`. They can select their own profile and update only `display_nam
 ## Storage
 
 Private bucket `wardrobe`, 5 MB limit, `image/jpeg`, `image/webp`, `image/png`.
-Paths: `{user_id}/{item_id}/original.jpg` and `{user_id}/{item_id}/cutout.webp`.
+Paths: `{user_id}/{item_id}/original.jpg`, `cutout.webp`, and for the 3D model
+`front-{random}.webp` and `back-{random}.webp`, in the same folder.
 Policies allow access only when the first folder is the caller's id.
 
 Private bucket `models`, 25 MB limit, `model/gltf-binary`, same policies. Path: `{user_id}/{item_id}/model.glb`.
@@ -49,7 +50,9 @@ Private bucket `models`, 25 MB limit, `model/gltf-binary`, same policies. Path: 
 
 Every garment: `src/lib/solid/` builds a GLB in a worker on the user's device, each time the item page opens. It inflates the
 outline of the cutout (`shape.ts`), dresses the front in the photo and the back in its cloth (`paint.ts`), and takes thickness
-and shine from the garment's type (`look.ts`). Nothing is stored or sent. Depth and back are estimates.
+and shine from the garment's type (`look.ts`). Nothing is stored or sent. Depth is an estimate.
+So is the back, unless the user added a picture of it (`wardrobe_items.front_path`, `back_path`), which `align.ts` fits onto
+the front. The item page links to Google Lens and Google Images to find such pictures: Lens has no API.
 
 Optionally, for footwear only and paid, a model made by Trellis 2 on fal.ai (`src/lib/models/`). `garment_models` holds one row per paid attempt and is never
 cleaned up, because the total of `MODEL_LIMIT` attempts, shared by all users, is counted from it. Clients can only read their
@@ -66,8 +69,10 @@ All routes need a session and use the user's own Supabase client, never a servic
 | `POST /api/garments` | multipart: `file`, `client_upload_id` (uuid) | 201 `{ garment }`; 200 with the existing one on a repeat |
 | `GET /api/garments/[id]` | none | `{ garment }` |
 | `PATCH /api/garments/[id]` | `GarmentPatch` | `{ garment }` |
-| `DELETE /api/garments/[id]` | none | 204, row and both images gone |
+| `DELETE /api/garments/[id]` | none | 204, row and all files gone |
 | `PUT /api/garments/[id]/cutout` | multipart: `file` (webp or png with alpha) | `{ garment }` |
+| `PUT /api/garments/[id]/view/[front or back]` | multipart: `file` (webp or png with alpha) | `{ garment }` |
+| `DELETE /api/garments/[id]/view/[front or back]` | none | `{ garment }` |
 | `POST /api/garments/[id]/tag` | none | `{ garment }` once tagging ends; status `needs_review`, or `ready` for a second look |
 | `GET /api/garments/[id]/model` | none | `{ model: GarmentModel }`; also moves a running model on |
 | `POST /api/garments/[id]/model` | none | `{ model }`, costs about $0.30; 429 `quota_exceeded` once `MODEL_LIMIT` is used |

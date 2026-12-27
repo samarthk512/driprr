@@ -10,6 +10,8 @@ export interface Skin {
   back: Picture;
   /** Folds of the front. */
   normals: Picture;
+  /** Folds of the back, when it has a photo of its own. */
+  backNormals?: Picture;
   /** 0 is a mirror, 1 is chalk. */
   roughness: number;
 }
@@ -41,7 +43,7 @@ export function writeGlb(mesh: Mesh, skin: Skin): Uint8Array<ArrayBuffer> {
     NORMAL: accessor(mesh.normals, "VEC3"),
     TEXCOORD_0: accessor(mesh.uvs, "VEC2"),
   };
-  const pictures = [skin.front, skin.back, skin.normals];
+  const pictures = [skin.front, skin.back, skin.normals, ...(skin.backNormals ? [skin.backNormals] : [])];
   const surface = (index: number) => ({
     baseColorTexture: { index }, metallicFactor: 0, roughnessFactor: skin.roughness,
   });
@@ -54,7 +56,9 @@ export function writeGlb(mesh: Mesh, skin: Skin): Uint8Array<ArrayBuffer> {
         { attributes, indices: accessor(mesh.back, "SCALAR"), material: 1 },
       ],
     }],
-    materials: [{ pbrMetallicRoughness: surface(0), normalTexture: { index: 2 } }, { pbrMetallicRoughness: surface(1) }],
+    materials: [{ pbrMetallicRoughness: surface(0), normalTexture: { index: 2 } }, {
+      pbrMetallicRoughness: surface(1), ...(skin.backNormals && { normalTexture: { index: 3 } }),
+    }],
     samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }],
     textures: pictures.map((_, source) => ({ source, sampler: 0 })),
     images: pictures.map(({ bytes, mime }) => ({ bufferView: view(bytes), mimeType: mime })),

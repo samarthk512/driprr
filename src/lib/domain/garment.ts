@@ -82,16 +82,25 @@ export interface GarmentRow extends GarmentAttributes {
   processing_started_at: string | null;
   original_path: string;
   cutout_path: string | null;
+  /** Cut-out pictures that only the 3D model uses. */
+  front_path: string | null;
+  back_path: string | null;
   ai_result: AiResult | null;
   user_confirmed_fields: AttributeField[];
   created_at: string;
   updated_at: string;
 }
 
+/** The pictures for the 3D model. */
+export const SIDES = ["front", "back"] as const;
+export type Side = (typeof SIDES)[number];
+
 /** What the API returns. Storage paths become short-lived signed URLs. */
-export type Garment = Omit<GarmentRow, "user_id" | "original_path" | "cutout_path" | "processing_started_at"> & {
+export type Garment = Omit<GarmentRow, "user_id" | "original_path" | "cutout_path" | "front_path" | "back_path" | "processing_started_at"> & {
   original_url: string | null;
   cutout_url: string | null;
+  front_url: string | null;
+  back_url: string | null;
 };
 
 export const API_ERROR_CODES = [

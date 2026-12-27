@@ -15,6 +15,7 @@ import { DeleteDialog } from "./delete-dialog";
 import { CubeIcon, PhotosIcon, RedoIcon, Spinner, TrashIcon } from "./icons";
 import { ModelViewer, StageNote } from "./model-viewer";
 import { Notice } from "./notice";
+import { PicturesFor3d } from "./pictures-for-3d";
 import { PhotoStage } from "./photo-stage";
 import { useDraft } from "./use-draft";
 import { useModel } from "./use-model";
@@ -159,7 +160,13 @@ function Detail({ garment }: { garment: Garment }) {
               {flat ? <CubeIcon /> : <PhotosIcon />}
               {flat ? "Show in 3D" : "Show photo"}
             </Button>
-            {!flat && <p className="mt-2 text-sm text-muted">Drag to turn. The front is your photo, the depth and back are estimated.</p>}
+            {!flat && (
+              <p className="mt-2 text-sm text-muted">
+                {garment.back_url && !model.url
+                  ? "Drag to turn. The depth is estimated."
+                  : "Drag to turn. The depth and back are estimated."}
+              </p>
+            )}
           </>
         )}
         {!solidUrl && solid.state === "failed" && (
@@ -236,6 +243,8 @@ function Detail({ garment }: { garment: Garment }) {
         )}
 
         <AvailabilityPicker garment={garment} onPick={(availability) => send({ availability }, AVAILABILITY_LABELS[availability])} />
+
+        <PicturesFor3d garment={garment} />
 
         <section className="mt-7">
           <h2 className="mb-2 font-semibold">Details</h2>

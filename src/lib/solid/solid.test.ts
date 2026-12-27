@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { boxOf, needsMirror, overlap } from "./align";
 import { writeGlb } from "./glb";
 import { lookOf } from "./look";
 import { clothColour, normalMap, spreadColour } from "./paint";
@@ -93,6 +94,31 @@ describe("the paint", () => {
 
   it("draws a flat surface as facing the viewer", () => {
     expect([...normalMap(new Float32Array(32), two, 1).subarray(0, 4)]).toEqual([128, 128, 255, 255]);
+  });
+});
+
+describe("a picture of the back", () => {
+  const cut = (inside: (x: number, y: number) => boolean) => {
+    const rgba = new Uint8ClampedArray(size.width * size.height * 4);
+    draw(inside).forEach((v, i) => { rgba[i * 4 + 3] = v * 255; });
+    return rgba;
+  };
+  // A shoe pointing left: low toe, high heel.
+  const left = cut((x, y) => x >= 10 && x < 70 && y >= 50 - (x - 10) / 2 && y < 50);
+  const right = cut((x, y) => x >= 10 && x < 70 && y >= 50 - (69 - x) / 2 && y < 50);
+
+  it("finds where the garment is", () => {
+    expect(boxOf(cut((x, y) => x >= 10 && x < 30 && y >= 5 && y < 50), size)).toEqual({ x: 10, y: 5, width: 20, height: 45 });
+    expect(boxOf(cut(() => false), size)).toBeNull();
+  });
+
+  it("is mirrored like any back, except for the other shoe of a pair", () => {
+    expect(overlap(left, left)).toBe(1);
+    expect(overlap(left, right)).toBeLessThan(0.8);
+    expect(needsMirror(left, right, left)).toBe(true);
+    expect(needsMirror(left, left, right)).toBe(false);
+    // Clothes look the same either way round, so nothing can be told from them.
+    expect(needsMirror(left, left, left)).toBe(true);
   });
 });
 

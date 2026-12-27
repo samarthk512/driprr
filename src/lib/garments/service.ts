@@ -1,7 +1,7 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AiResult, Garment, GarmentPatch, GarmentRow } from "@/lib/domain/garment";
+import { SIDES, type AiResult, type Garment, type GarmentPatch, type GarmentRow, type Side } from "@/lib/domain/garment";
 import { VisionRateLimited, VisionUnavailable, VisionBadResponse, type VisionProvider } from "@/lib/vision/types";
 import { MODELS_BUCKET, modelPath } from "@/lib/models/files";
 import { ServiceError, internalError, logFailure, notFound } from "./errors";
@@ -66,7 +66,7 @@ async function toGarment(supabase: SupabaseClient, row: GarmentRow): Promise<Gar
 
 /** Turns rows into what the API returns, signing all pictures in as few calls as possible. */
 export async function toGarments(supabase: SupabaseClient, rows: GarmentRow[]): Promise<Garment[]> {
-  const paths = rows.flatMap((row) => (row.cutout_path ? [row.original_path, row.cutout_path] : [row.original_path]));
+  const paths = rows.flatMap((row) => [row.original_path, row.cutout_path, row.front_path, row.back_path].filter((path) => path !== null));
   const urls = new Map<string, string>();
   for (let start = 0; start < paths.length; start += SIGN_BATCH) {
     const { data, error } = await supabase.storage.from(BUCKET)
@@ -75,13 +75,16 @@ export async function toGarments(supabase: SupabaseClient, rows: GarmentRow[]): 
     if (error) logFailure("sign urls", error);
     for (const item of data ?? []) if (item.path && item.signedUrl) urls.set(item.path, item.signedUrl);
   }
+  const urlOf = (path: string | null) => (path ? urls.get(path) ?? null : null);
   return rows.map((row) => {
-    const { user_id, processing_started_at, original_path, cutout_path, ...rest } = row;
+    const { user_id, processing_started_at, original_path, cutout_path, front_path, back_path, ...rest } = row;
     void [user_id, processing_started_at]; // internal, not part of Garment
     return {
       ...rest,
-      original_url: urls.get(original_path) ?? null,
-      cutout_url: cutout_path ? urls.get(cutout_path) ?? null : null,
+      original_url: urlOf(original_path),
+      cutout_url: urlOf(cutout_path),
+      front_url: urlOf(front_path),
+      back_url: urlOf(back_path),
     };
   });
 }
@@ -180,7 +183,7 @@ export async function deleteGarment(context: Context, id: string): Promise<void>
   const { supabase, userId } = context;
   const row = await loadRow(context, id);
   // Photos first: if this fails the item is still listed and can be deleted again.
-  const paths = [originalPath(row), cutoutPath(row)];
+  const paths = [originalPath(row), cutoutPath(row), ...[row.front_path, row.back_path].filter((path) => path !== null)];
   const removed = await Promise.all([
     removeFiles(supabase, paths, "delete photos"),
     removeFiles(supabase, [modelPath(userId, id)], "delete 3D model", MODELS_BUCKET),
@@ -212,6 +215,41 @@ export async function saveCutout(context: Context, id: string, file: Uint8Array)
   // Deleted while the cutout was uploading.
   await removeFiles(supabase, [path], "clean up cutout");
   throw notFound();
+}
+
+/** Saves a picture for the 3D model. It gets a new file name, because the old address may still be in a browser's cache. */
+export async function saveView(context: Context, id: string, side: string, file: Uint8Array): Promise<Garment> {
+  const column = viewColumn(side);
+  const before = await loadRow(context, id);
+  const path = `${before.user_id}/${before.id}/${side}-${randomUUID().slice(0, 8)}.webp`;
+  const webp = await processCutout(file);
+  const { error } = await context.supabase.storage.from(BUCKET).upload(path, webp, { contentType: "image/webp" });
+  if (error) throw failed("store 3D picture", error);
+  try {
+    return await setView(context, id, column, path);
+  } catch (problem) {
+    await removeFiles(context.supabase, [path], "clean up 3D picture");
+    throw problem;
+  }
+}
+
+export const removeView = async (context: Context, id: string, side: string): Promise<Garment> =>
+  setView(context, id, viewColumn(side), null);
+
+function viewColumn(side: string): "front_path" | "back_path" {
+  if (!SIDES.includes(side as Side)) throw notFound();
+  return side === "front" ? "front_path" : "back_path";
+}
+
+/** Points the row at the new picture, then drops the one that it really replaced. */
+async function setView(context: Context, id: string, column: "front_path" | "back_path", path: string | null): Promise<Garment> {
+  let old: string | null = null;
+  const row = await updateUnlessChanged(context, id, (current) => {
+    old = current[column];
+    return old === path ? {} : { [column]: path };
+  });
+  if (old && old !== path) await removeFiles(context.supabase, [old], "delete old 3D picture");
+  return toGarment(context.supabase, row);
 }
 
 async function removeFiles(supabase: SupabaseClient, paths: string[], step: string, bucket = BUCKET): Promise<boolean> {

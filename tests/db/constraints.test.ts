@@ -77,6 +77,8 @@ describe("other limits", () => {
     const path = `${randomUUID()}/${randomUUID()}/original.jpg`;
     expect((await insert({ original_path: path })).error?.code).toBe(CHECK_VIOLATION);
     expect((await insert({ cutout_path: path })).error?.code).toBe(CHECK_VIOLATION);
+    expect((await insert({ front_path: path })).error?.code).toBe(CHECK_VIOLATION);
+    expect((await insert({ back_path: path })).error?.code).toBe(CHECK_VIOLATION);
   });
 });
 

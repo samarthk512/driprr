@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, type ApiError, type ApiErrorCode, type Garment, type GarmentPatch } from "@/lib/domain/garment";
+import { API_ERROR_CODES, type ApiError, type ApiErrorCode, type Garment, type GarmentPatch, type Side } from "@/lib/domain/garment";
 import type { Compromise, FeedbackType, Outfit, Place, Slot, TodayPlan } from "@/lib/domain/outfit";
 import type { GarmentModel } from "@/lib/domain/model";
 import { Failure } from "./failures";
@@ -93,6 +93,14 @@ export const api = {
     const body = new FormData();
     body.set("file", cutout, "cutout.webp");
     return garmentFrom(await request(itemPath(id, "/cutout"), { method: "PUT", body }, SLOW));
+  },
+  async putView(id: string, side: Side, picture: Blob): Promise<Garment> {
+    const body = new FormData();
+    body.set("file", picture, `${side}.webp`);
+    return garmentFrom(await request(itemPath(id, `/view/${side}`), { method: "PUT", body }, SLOW));
+  },
+  async deleteView(id: string, side: Side): Promise<Garment> {
+    return garmentFrom(await request(itemPath(id, `/view/${side}`), { method: "DELETE" }));
   },
   async updateGarment(id: string, patch: GarmentPatch): Promise<Garment> {
     return garmentFrom(await request(itemPath(id), sendJson("PATCH", patch)));

@@ -26,6 +26,8 @@ export function testGarment(change: Partial<Garment> = {}): Garment {
     processing_error: null,
     original_url: "https://files.test/g1/original.jpg?token=a",
     cutout_url: null,
+    front_url: null,
+    back_url: null,
     ai_result: null,
     user_confirmed_fields: [],
     created_at: "2026-01-01T10:00:00Z",
